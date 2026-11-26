@@ -4,7 +4,6 @@ import kotlinx.serialization.Serializable
 
 @Serializable object RecipesRoute
 @Serializable object CategoriesRoute
-@Serializable object SeasonsRoute
 @Serializable data class DetailsRoute(val id: Long)
 @Serializable data class EditorRoute(
     val id: Long = 0,

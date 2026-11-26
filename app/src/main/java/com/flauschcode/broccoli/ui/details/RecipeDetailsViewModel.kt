@@ -20,7 +20,6 @@ class RecipeDetailsViewModel(graph: ApplicationComponent, id: Long) : ViewModel(
     private val repository = graph.recipeRepository()
     private val backup = graph.backupManager()
     private val shareable = graph.shareableRecipeBuilder()
-    private val seasons = graph.seasonalCalendarHolder()
     val images = graph.recipeImageService()
     val scaler = graph.scaledQuantityBuilder()
     private val app = graph.application()
@@ -28,13 +27,6 @@ class RecipeDetailsViewModel(graph: ApplicationComponent, id: Long) : ViewModel(
     val recipe: StateFlow<Recipe?> = repository.observe(id).asFlow().stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun baseServings(recipe: Recipe): Servings? = Servings.createFrom(recipe.servings).orElse(null)?.takeIf { recipe.servings.isNotBlank() && it.quantity > 0 }
-
-    private val seasonalPattern: Regex? by lazy {
-        val terms = seasons.get().map { it.searchTermsForCurrentMonth }.orElse(emptySet())
-        if (terms.isEmpty()) null else Regex(terms.joinToString("|") { Regex.escape(it) + "(\\W|$)" }, RegexOption.IGNORE_CASE)
-    }
-
-    fun isSeasonal(text: String) = seasonalPattern?.containsMatchIn(text) == true
 
     fun toggleFavorite() {
         val r = recipe.value ?: return

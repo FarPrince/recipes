@@ -59,4 +59,18 @@
     <string name="backup_result">Backup complete: %1$d written, %2$d removed, %3$d unchanged.</string>
     <string name="export_done">The zip has been saved.</string>
     <string name="restore_result">%1$d added, %2$d updated, %3$d already up to date.</string>
+    <string name="no_category">No category</string>
+    <string name="jump_to">Jump to</string>
+    <string name="timer">Timer</string>
+    <string name="timer_done">Time\'s up</string>
+    <string name="timer_add_minute">+1:00</string>
+    <string name="timer_pause">Pause</string>
+    <string name="timer_resume">Resume</string>
+    <string name="timer_stop">Stop</string>
+    <string name="timer_reset">Reset</string>
+    <string name="timers_channel">Timers</string>
+    <string name="timer_running">%1$s · %2$s</string>
+    <string name="category">Category</string>
+    <string name="per_serving">Per serving</string>
+    <string name="all_servings">All %1$s servings</string>
 </resources>

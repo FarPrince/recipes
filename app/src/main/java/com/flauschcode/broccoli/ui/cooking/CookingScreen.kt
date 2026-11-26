@@ -92,6 +92,7 @@ fun CookingScreen(id: Long, close: () -> Unit) {
         (if (ingredientSections.isNotEmpty()) listOf(CookPage.Ingredients) else emptyList()) + steps
     }
     val pager = rememberPagerState { pages.size.coerceAtLeast(1) }
+    val startTimer = rememberTimerStarter()
     val scope = rememberCoroutineScope()
 
     Scaffold(
@@ -124,11 +125,14 @@ fun CookingScreen(id: Long, close: () -> Unit) {
                     Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
                         when (val page = pages[index]) {
                             CookPage.Ingredients -> IngredientsPage(r, ingredientSections, scale, vm)
-                            is CookPage.Step -> StepPage(page, pages.count { it is CookPage.Step })
+                            is CookPage.Step -> StepPage(page, pages.count { it is CookPage.Step }) { secondsLabel, seconds ->
+                                startTimer("${r.title.trim()} · $secondsLabel", seconds)
+                            }
                         }
                     }
                 }
             }
+            TimersPanel(Modifier.padding(top = 8.dp))
             Row(
                 Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -174,7 +178,7 @@ private fun IngredientsPage(r: Recipe, sections: List<com.flauschcode.broccoli.r
 }
 
 @Composable
-private fun StepPage(page: CookPage.Step, total: Int) {
+private fun StepPage(page: CookPage.Step, total: Int, startTimer: (String, Long) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         ShapeBadge(page.number.toString(), MaterialShapes.Cookie9Sided, Modifier.size(56.dp))
         Spacer(Modifier.size(12.dp))
@@ -183,6 +187,8 @@ private fun StepPage(page: CookPage.Step, total: Int) {
     page.section?.let { SuggestionChip(onClick = {}, label = { Text(it) }, modifier = Modifier.padding(top = 12.dp)) }
     Spacer(Modifier.size(16.dp))
     Text(page.text, style = MaterialTheme.typography.headlineSmall)
+    val label = page.section ?: stringResource(R.string.step_of, page.number, total)
+    StepTimerChips(page.text, label, startTimer, Modifier.padding(top = 16.dp))
 }
 
 @Composable

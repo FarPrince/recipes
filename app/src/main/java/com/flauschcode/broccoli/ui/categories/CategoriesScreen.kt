@@ -11,17 +11,14 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Label
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,7 +26,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -40,6 +36,7 @@ import com.flauschcode.broccoli.category.Category
 import com.flauschcode.broccoli.di.ApplicationComponent
 import com.flauschcode.broccoli.ui.components.EmptyState
 import com.flauschcode.broccoli.ui.components.SegItem
+import com.flauschcode.broccoli.ui.components.TopLevelBar
 import com.flauschcode.broccoli.ui.editor.CategoryNameDialog
 import com.flauschcode.broccoli.ui.graphViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -58,16 +55,12 @@ fun CategoriesScreen(open: (Category) -> Unit, settings: () -> Unit) {
     val categories by vm.categories.collectAsState()
     var editing by remember { mutableStateOf<Category?>(null) }
     var deleting by remember { mutableStateOf<Category?>(null) }
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(stringResource(R.string.categories)) },
-                actions = { IconButton(onClick = settings) { Icon(Icons.Outlined.Settings, stringResource(R.string.settings)) } },
-                scrollBehavior = scroll,
-            )
+            TopLevelBar(onSettings = settings) {
+                Text(stringResource(R.string.categories), style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.padding(start = 4.dp))
+            }
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(

@@ -15,38 +15,34 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Eco
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.InputChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -82,6 +78,7 @@ import com.flauschcode.broccoli.recipe.Recipe
 import com.flauschcode.broccoli.recipe.images.RecipeImageService
 import com.flauschcode.broccoli.ui.components.EmptyState
 import com.flauschcode.broccoli.ui.components.SearchPill
+import com.flauschcode.broccoli.ui.components.TopLevelBar
 import com.flauschcode.broccoli.ui.theme.CardShape
 
 @Composable
@@ -91,12 +88,24 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
     val categories by vm.categories.collectAsState()
     var fabOpen by rememberSaveable { mutableStateOf(false) }
     var importing by rememberSaveable { mutableStateOf(false) }
-    val grid = rememberLazyGridState()
+    val grid = rememberLazyStaggeredGridState()
     val fabVisible by remember { derivedStateOf { grid.firstVisibleItemIndex == 0 || !grid.isScrollInProgress } }
 
     BackHandler(fabOpen) { fabOpen = false }
 
     Scaffold(
+        topBar = {
+            Column {
+                TopLevelBar(onSettings = settings) {
+                    SearchPill(
+                        value = filter.query, onValueChange = vm::setQuery,
+                        placeholder = stringResource(R.string.search_in, filter.category.name),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                FilterRow(vm, filter, categories)
+            }
+        },
         floatingActionButton = {
             FloatingActionButtonMenu(
                 expanded = fabOpen,
@@ -126,44 +135,21 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
             }
         },
     ) { padding ->
-        LazyVerticalGrid(
+        LazyVerticalStaggeredGrid(
             state = grid,
-            columns = GridCells.Adaptive(168.dp),
+            columns = StaggeredGridCells.Adaptive(168.dp),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 96.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalItemSpacing = 12.dp,
             modifier = Modifier.fillMaxSize(),
         ) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                        SearchPill(
-                            value = filter.query, onValueChange = vm::setQuery,
-                            placeholder = stringResource(R.string.search_in, filter.food?.name ?: filter.category.name),
-                            modifier = Modifier.weight(1f),
-                        )
-                        IconButton(onClick = settings, shapes = IconButtonDefaults.shapes()) {
-                            Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
-                        }
-                    }
-                    FilterRow(vm, filter, categories)
-                }
-            }
             val list = recipes
             when {
                 list == null -> {}
-                list.isEmpty() -> item(span = { GridItemSpan(maxLineSpan) }) {
-                    val nothingAtAll = filter.query.isBlank() && filter.category == vm.all && filter.food == null
-                    when {
-                        filter.category == vm.seasonal && !vm.seasonsConfigured -> EmptyState(
-                            Icons.Filled.Eco, stringResource(R.string.seasonal_recipes), stringResource(R.string.seasons_not_configured_message),
-                            action = { TextButton(onClick = settings) { Text(stringResource(R.string.configure_seasons_action)) } },
-                        )
-                        nothingAtAll -> EmptyState(
-                            Icons.Outlined.Restaurant, stringResource(R.string.no_recipes_yet), stringResource(R.string.create_first_recipe),
-                        )
-                        else -> EmptyState(Icons.Outlined.Restaurant, stringResource(R.string.no_recipes_found), stringResource(R.string.no_recipes_found_hint))
-                    }
+                list.isEmpty() -> item(span = StaggeredGridItemSpan.FullLine) {
+                    val nothingAtAll = filter.query.isBlank() && filter.category == vm.all
+                    if (nothingAtAll) EmptyState(Icons.Outlined.Restaurant, stringResource(R.string.no_recipes_yet), stringResource(R.string.create_first_recipe))
+                    else EmptyState(Icons.Outlined.Restaurant, stringResource(R.string.no_recipes_found), stringResource(R.string.no_recipes_found_hint))
                 }
                 else -> items(list, key = { it.recipeId }) { recipe ->
                     RecipeCard(recipe, vm.images, onClick = { open(recipe.recipeId) }, modifier = Modifier.animateItem())
@@ -175,67 +161,106 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
     if (importing) ImportDialog(onDismiss = { importing = false }, onImport = { importing = false; importUrl(it) })
 }
 
+/**
+ * All recipes, favourites (a heart), a dropdown with the categories, and recipes without a category, always on
+ * one line: the category dropdown and the last chip give up width (and ellipsize) when the screen is narrow.
+ */
 @Composable
 private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: List<Category>) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
-        filter.food?.let { food ->
-            item {
-                InputChip(
-                    selected = true, onClick = vm::clearFood, label = { Text(food.name) },
-                    leadingIcon = { Icon(Icons.Filled.Eco, contentDescription = null, Modifier.size(InputChipDefaults.IconSize)) },
-                    trailingIcon = { Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.clear), Modifier.size(InputChipDefaults.IconSize)) },
+    var menu by remember { mutableStateOf(false) }
+    val selectedCategory = categories.firstOrNull { it == filter.category }
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FilterChip(
+            selected = filter.category == vm.all, onClick = { vm.setCategory(vm.all) },
+            label = { Text(stringResource(R.string.all_recipes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        )
+        val fav = filter.category == vm.favorites
+        FilterChip(
+            selected = fav, onClick = { vm.setCategory(if (fav) vm.all else vm.favorites) },
+            label = {
+                Icon(
+                    if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = stringResource(R.string.favorites),
+                    modifier = Modifier.size(FilterChipDefaults.IconSize),
                 )
+            },
+        )
+        Box(Modifier.weight(1f, fill = false)) {
+            FilterChip(
+                selected = selectedCategory != null, onClick = { menu = true },
+                label = { Text(selectedCategory?.name?.trim() ?: stringResource(R.string.category), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) },
+            )
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                categories.forEach { c ->
+                    DropdownMenuItem(text = { Text(c.name) }, onClick = { menu = false; vm.setCategory(c) })
+                }
+                if (categories.isEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.no_categories_message)) }, enabled = false, onClick = {})
             }
         }
-        val fixed = listOf(vm.all, vm.favorites, vm.seasonal, vm.unassigned)
-        items(fixed + categories, key = { it.categoryId }) { category ->
-            val selected = filter.food == null && filter.category == category
-            FilterChip(
-                selected = selected,
-                onClick = { vm.setCategory(category) },
-                label = { Text(category.name) },
-                leadingIcon = when (category) {
-                    vm.favorites -> ({ Icon(Icons.Filled.Favorite, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) })
-                    vm.seasonal -> ({ Icon(Icons.Filled.Eco, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) })
-                    else -> null
-                },
-            )
-        }
+        FilterChip(
+            selected = filter.category == vm.unassigned, onClick = { vm.setCategory(vm.unassigned) },
+            label = { Text(stringResource(R.string.no_category), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            modifier = Modifier.weight(1f, fill = false),
+        )
     }
 }
 
+/** A card that is only as tall as what it shows: the photo (if any), name, time, categories and description. */
 @Composable
 fun RecipeCard(recipe: Recipe, images: RecipeImageService, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Card(
         onClick = onClick, shape = CardShape, modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
-        Box {
-            RecipeImage(recipe.imageName, images, Modifier.fillMaxWidth().aspectRatio(4f / 3f))
-            if (recipe.isFavorite) {
-                Icon(
-                    Icons.Filled.Favorite, contentDescription = stringResource(R.string.favorites),
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp)
-                        .background(MaterialTheme.colorScheme.primaryContainer, androidx.compose.foundation.shape.CircleShape).padding(6.dp).size(16.dp),
-                )
+        val hasImage = recipe.imageName.isNotEmpty()
+        if (hasImage) {
+            Box {
+                RecipeImage(recipe.imageName, images, Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+                if (recipe.isFavorite) FavoriteBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
             }
         }
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Text(recipe.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (recipe.preparationTime.isNotEmpty()) {
-                Spacer(Modifier.size(4.dp))
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.Top) {
+                Text(recipe.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                if (!hasImage && recipe.isFavorite) FavoriteBadge(Modifier.padding(start = 6.dp))
+            }
+            if (recipe.preparationTime.isNotBlank()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Outlined.Schedule, contentDescription = null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.width(4.dp))
                     Text(recipe.preparationTime, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
                 }
             }
+            if (recipe.categories.isNotEmpty()) {
+                Text(
+                    recipe.categories.joinToString(" · ") { it.name.trim() }, style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            if (recipe.description.isNotBlank()) {
+                Text(
+                    recipe.description.trim(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 4, overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
 
-/** A recipe photo, or a tinted placeholder with the broccoli when there is none. */
+@Composable
+private fun FavoriteBadge(modifier: Modifier = Modifier) {
+    Icon(
+        Icons.Filled.Favorite, contentDescription = stringResource(R.string.favorites),
+        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = modifier.background(MaterialTheme.colorScheme.primaryContainer, CircleShape).padding(6.dp).size(16.dp),
+    )
+}
+
+/** A recipe photo, or a tinted placeholder with the broccoli when there is none (used by the editor's photo slot). */
 @Composable
 fun RecipeImage(imageName: String, images: RecipeImageService, modifier: Modifier = Modifier) {
     if (imageName.isEmpty()) {

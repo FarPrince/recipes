@@ -10,12 +10,10 @@ import com.flauschcode.broccoli.recipe.images.RecipeImageService;
 import com.flauschcode.broccoli.recipe.importing.RecipeImportService;
 import com.flauschcode.broccoli.recipe.ingredients.ScaledQuantityBuilder;
 import com.flauschcode.broccoli.recipe.sharing.ShareableRecipeBuilder;
-import com.flauschcode.broccoli.seasons.SeasonalCalendarHolder;
 
 import android.app.Application;
 
 import com.flauschcode.broccoli.recipe.RecipeModule;
-import com.flauschcode.broccoli.seasons.SeasonsModule;
 
 import javax.inject.Singleton;
 
@@ -26,7 +24,6 @@ import dagger.Component;
 @Component(modules = {
         DatabaseModule.class,
         RecipeModule.class,
-        SeasonsModule.class,
         BackupModule.class
 })
 public interface ApplicationComponent {
@@ -48,7 +45,6 @@ public interface ApplicationComponent {
     CategoryRepository categoryRepository();
     RecipeImageService recipeImageService();
     RecipeImportService recipeImportService();
-    SeasonalCalendarHolder seasonalCalendarHolder();
     ShareableRecipeBuilder shareableRecipeBuilder();
     ScaledQuantityBuilder scaledQuantityBuilder();
     BackupManager backupManager();

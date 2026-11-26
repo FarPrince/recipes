@@ -13,8 +13,6 @@ import androidx.lifecycle.LiveData;
 import com.flauschcode.broccoli.category.Category;
 import com.flauschcode.broccoli.category.CategoryRepository;
 import com.flauschcode.broccoli.recipe.images.RecipeImageService;
-import com.flauschcode.broccoli.seasons.SeasonalCalendar;
-import com.flauschcode.broccoli.seasons.SeasonalCalendarHolder;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -42,12 +40,6 @@ public class RecipeRepositoryTest {
     private RecipeImageService recipeImageService;
 
     @Mock
-    private SeasonalCalendarHolder seasonalCalendarHolder;
-
-    @Mock
-    private SeasonalCalendar seasonalCalendar;
-
-    @Mock
     private CategoryRepository categoryRepository;
 
     @Mock
@@ -63,7 +55,6 @@ public class RecipeRepositoryTest {
     private final Category CATEGORY_ALL = new Category(-1, "All recipes");
     private final Category CATEGORY_FAVORITES = new Category(-2, "Favorites");
     private final Category CATEGORY_UNASSIGNED = new Category(-3, "Unassigned recipes");
-    private final Category CATEGORY_SEASONAL = new Category(-4, "Seasonal recipes");
 
     private static final Category newCategory = new Category("neu");
     static {
@@ -75,9 +66,8 @@ public class RecipeRepositoryTest {
         when(categoryRepository.getAllRecipesCategory()).thenReturn(CATEGORY_ALL);
         when(categoryRepository.getFavoritesCategory()).thenReturn(CATEGORY_FAVORITES);
         when(categoryRepository.getUnassignedRecipesCategory()).thenReturn(CATEGORY_UNASSIGNED);
-        when(categoryRepository.getSeasonalRecipesCategory()).thenReturn(CATEGORY_SEASONAL);
 
-        criteria = new RecipeRepository.SearchCriteria(CATEGORY_ALL, "", new ArrayList<>());
+        criteria = new RecipeRepository.SearchCriteria(CATEGORY_ALL, "");
     }
 
     @Test
@@ -190,40 +180,6 @@ public class RecipeRepositoryTest {
         criteria.setSearchTerm("bla");
 
         LiveData<List<Recipe>> result = recipeRepository.find(criteria);
-        assertThat(result, is(recipes));
-    }
-
-    @Test
-    public void find_seasonal_recipes() {
-        when(recipeDAO.findSeasonal("\"apples\" OR \"leek\"")).thenReturn(recipes);
-        when(seasonalCalendarHolder.get()).thenReturn(Optional.of(seasonalCalendar));
-        Set<String> searchTerms = new HashSet<>();
-        searchTerms.add("apples");
-        searchTerms.add("leek");
-        when(seasonalCalendar.getSearchTermsForCurrentMonth()).thenReturn(searchTerms);
-
-        criteria.setCategory(CATEGORY_SEASONAL);
-        criteria.setSearchTerm("");
-
-        LiveData<List<Recipe>> result = recipeRepository.find(criteria);
-
-        assertThat(result, is(recipes));
-    }
-
-    @Test
-    public void find_and_search_for_seasonal_recipes() {
-        when(recipeDAO.searchForSeasonal("\"apples\" OR \"leek\"", "bla*")).thenReturn(recipes);
-        when(seasonalCalendarHolder.get()).thenReturn(Optional.of(seasonalCalendar));
-        Set<String> searchTerms = new HashSet<>();
-        searchTerms.add("apples");
-        searchTerms.add("leek");
-        when(seasonalCalendar.getSearchTermsForCurrentMonth()).thenReturn(searchTerms);
-
-        criteria.setCategory(CATEGORY_SEASONAL);
-        criteria.setSearchTerm("bla");
-
-        LiveData<List<Recipe>> result = recipeRepository.find(criteria);
-
         assertThat(result, is(recipes));
     }
 

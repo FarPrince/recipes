@@ -20,9 +20,7 @@ import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Favorite
 import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -74,19 +72,13 @@ fun SettingsScreen(back: () -> Unit, backup: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { PreferenceManager.getDefaultSharedPreferences(context) }
     val categories = context.graph.categoryRepository()
-    val preferredOptions = listOf(categories.allRecipesCategory, categories.seasonalRecipesCategory, categories.favoritesCategory)
+    val preferredOptions = listOf(categories.allRecipesCategory, categories.favoritesCategory)
     var preferred by rememberPreference("preferred-category") { it.getString("preferred-category", null) }
     var themeMode by rememberPreference(ThemePrefs.MODE) { ThemeMode.of(it.getString(ThemePrefs.MODE, null)) }
     var dynamic by rememberPreference(ThemePrefs.DYNAMIC) { it.getBoolean(ThemePrefs.DYNAMIC, true) }
     var pureBlack by rememberPreference(ThemePrefs.PURE_BLACK) { it.getBoolean(ThemePrefs.PURE_BLACK, false) }
-    var region by rememberPreference("seasonal-calendar-region") { it.getString("seasonal-calendar-region", null) }
-    var languages by rememberPreference("seasonal-calendar-languages") { it.getStringSet("seasonal-calendar-languages", emptySet())!!.toSet() }
     var dialog by remember { mutableStateOf<String?>(null) }
 
-    val regionLabels = stringArrayResource(R.array.region_labels).toList()
-    val regionValues = stringArrayResource(R.array.region_values).toList()
-    val languageLabels = stringArrayResource(R.array.language_labels).toList()
-    val languageValues = stringArrayResource(R.array.language_values).toList()
     val themeLabels = listOf(stringResource(R.string.system_default), stringResource(R.string.light), stringResource(R.string.dark))
 
     SettingsScaffold(stringResource(R.string.settings), back) {
@@ -111,15 +103,6 @@ fun SettingsScreen(back: () -> Unit, backup: () -> Unit) {
             )
         }
 
-        item { SectionTitle(stringResource(R.string.seasonal_calendar)) }
-        item {
-            SegItem(0, 2, stringResource(R.string.region), supporting = regionValues.indexOf(region).takeIf { it >= 0 }?.let { regionLabels[it] } ?: "–",
-                leading = { Icon(Icons.Outlined.Place, null) }, onClick = { dialog = "region" })
-        }
-        item {
-            val summary = languageValues.mapIndexedNotNull { i, v -> languageLabels[i].takeIf { v in languages } }.joinToString(", ").ifEmpty { stringResource(R.string.no_language_set_message) }
-            SegItem(1, 2, stringResource(R.string.languages_of_recipes), supporting = summary, leading = { Icon(Icons.Outlined.Language, null) }, onClick = { dialog = "languages" })
-        }
 
         item { SectionTitle(stringResource(R.string.data)) }
         item { SegItem(0, 1, stringResource(R.string.backup_and_restore), supporting = stringResource(R.string.backup_settings_summary), leading = { Icon(Icons.Outlined.Backup, null) }, onClick = backup) }
@@ -142,22 +125,6 @@ fun SettingsScreen(back: () -> Unit, backup: () -> Unit) {
                 AppCompatDelegate.setDefaultNightMode(
                     when (mode) { ThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO; ThemeMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES; else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM },
                 )
-                dialog = null
-            },
-            onDismiss = { dialog = null },
-        )
-        "region" -> SingleChoiceDialog(
-            stringResource(R.string.region), regionLabels, regionValues.indexOf(region),
-            onPick = { i -> prefs.edit { putString("seasonal-calendar-region", regionValues[i]) }; region = regionValues[i]; dialog = null },
-            onDismiss = { dialog = null },
-        )
-        "languages" -> MultiChoiceDialog(
-            stringResource(R.string.languages_of_recipes), languageLabels,
-            languageValues.indices.filter { languageValues[it] in languages }.toSet(),
-            onDone = { chosen ->
-                val set = chosen.map { languageValues[it] }.toSet()
-                prefs.edit { putStringSet("seasonal-calendar-languages", set) }
-                languages = set
                 dialog = null
             },
             onDismiss = { dialog = null },

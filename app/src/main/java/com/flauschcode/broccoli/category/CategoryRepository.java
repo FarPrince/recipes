@@ -25,7 +25,6 @@ public class CategoryRepository {
     private final Category categoryAll;
     private final Category categoryFavorites;
     private final Category categoryUnassigned;
-    private final Category categorySeasonal;
 
     @Inject
     CategoryRepository(Application application, CategoryDAO categoryDAO) {
@@ -35,7 +34,6 @@ public class CategoryRepository {
         categoryAll = new Category(-1, application.getString(R.string.all_recipes));
         categoryFavorites = new Category(-2, application.getString(R.string.favorites));
         categoryUnassigned = new Category(-3, application.getString(R.string.unassigned) );
-        categorySeasonal = new Category(-4, application.getString(R.string.seasonal_recipes));
     }
 
     public LiveData<List<Category>> findAll() {
@@ -93,7 +91,4 @@ public class CategoryRepository {
         return categoryUnassigned;
     }
 
-    public Category getSeasonalRecipesCategory() {
-        return categorySeasonal;
-    }
 }

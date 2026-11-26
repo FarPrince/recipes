@@ -8,9 +8,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +40,6 @@ import com.flauschcode.broccoli.ui.details.RecipeDetailsScreen
 import com.flauschcode.broccoli.ui.editor.EditorScreen
 import com.flauschcode.broccoli.ui.recipes.RecipesScreen
 import com.flauschcode.broccoli.ui.recipes.RecipesViewModel
-import com.flauschcode.broccoli.ui.seasons.SeasonsScreen
 import com.flauschcode.broccoli.ui.settings.BackupScreen
 import com.flauschcode.broccoli.ui.settings.SettingsScreen
 import com.flauschcode.broccoli.ui.theme.BroccoliTheme
@@ -82,7 +79,6 @@ private data class TopLevel(val route: Any, val label: Int, val icon: ImageVecto
 private val topLevel = listOf(
     TopLevel(RecipesRoute, R.string.recipes, Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Filled.MenuBook),
     TopLevel(CategoriesRoute, R.string.categories, Icons.Outlined.Category, Icons.Filled.Category),
-    TopLevel(SeasonsRoute, R.string.seasons, Icons.Outlined.CalendarMonth, Icons.Filled.CalendarMonth),
 )
 
 @Composable
@@ -91,7 +87,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
     val current = topLevel.firstOrNull { t -> destination?.hasRoute(t.route::class) == true }
-    // The Recipes list is shared: the seasonal calendar and hashtags in recipes filter it.
+    // The Recipes list is shared: categories and hashtags in recipes filter it.
     val recipes = graphViewModel { RecipesViewModel(it) }
 
     LaunchedEffect(pendingRoute) {
@@ -126,13 +122,6 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
             }
             composable<CategoriesRoute> {
                 CategoriesScreen(open = { category -> recipes.setCategory(category); nav.navigateTopLevel(RecipesRoute) }, settings = { nav.navigate(SettingsRoute) })
-            }
-            composable<SeasonsRoute> {
-                SeasonsScreen(
-                    pick = { food -> recipes.setFood(food); nav.navigateTopLevel(RecipesRoute) },
-                    configure = { nav.navigate(SettingsRoute) },
-                    settings = { nav.navigate(SettingsRoute) },
-                )
             }
             composable<DetailsRoute> { back ->
                 val id = back.toRoute<DetailsRoute>().id

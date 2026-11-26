@@ -1,6 +1,25 @@
 package com.flauschcode.broccoli.ui.details
 
 import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.filled.Toc
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import com.flauschcode.broccoli.recipe.cooking.NutritionScaler
+import com.flauschcode.broccoli.recipe.directions.Direction
+import com.flauschcode.broccoli.recipe.ingredients.Ingredient
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -112,6 +131,13 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
     var scale by rememberSaveable(id) { mutableFloatStateOf(1f) }
     var menu by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    var outline by remember { mutableStateOf(false) }
+    val list = rememberLazyListState()
+    val labels = Labels(stringResource(R.string.ingredients), stringResource(R.string.directions), stringResource(R.string.nutritional_values), stringResource(R.string.notes))
+    val blocks = remember(r.imageName, r.ingredients, r.directions, r.nutritionalValues, r.notes) { blocksFor(r, labels) }
+    val headings = blocks.withIndex().filter { it.value.heading != null }
+    val density = LocalDensity.current
+    val topInset = WindowInsets.statusBars.getTop(density) + with(density) { 64.dp.roundToPx() }
 
     val pdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) scope.launch {
@@ -122,19 +148,25 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
 
     Scaffold(contentWindowInsets = WindowInsets(0)) { _ ->
         Box(Modifier.fillMaxSize()) {
-            LazyColumn(contentPadding = PaddingValues(bottom = 120.dp), modifier = Modifier.fillMaxSize()) {
-                item {
-                    RecipeImage(
-                        r.imageName, vm.images,
-                        Modifier.fillMaxWidth().aspectRatio(if (r.imageName.isEmpty()) 2.2f else 4f / 3f)
-                            .clip(RoundedCornerShape(bottomStart = Corner.xl, bottomEnd = Corner.xl)),
-                    )
+            LazyColumn(state = list, contentPadding = PaddingValues(bottom = 120.dp), modifier = Modifier.fillMaxSize()) {
+                itemsIndexed(blocks, key = { i, b -> b.key ?: "b$i" }) { _, block ->
+                    when (block) {
+                        Block.Photo -> RecipeImage(
+                            r.imageName, vm.images,
+                            Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(bottomStart = Corner.xl, bottomEnd = Corner.xl)),
+                        )
+                        Block.NoPhoto -> Spacer(Modifier.statusBarsPadding().height(56.dp))
+                        Block.Header -> Header(r, hashtag)
+                        is Block.IngredientsTitle -> IngredientsTitle(r, vm, scale) { scale = it }
+                        is Block.DirectionsTitle -> SectionTitle(stringResource(R.string.directions), Modifier.padding(horizontal = 20.dp).padding(top = 12.dp))
+                        is Block.Sub -> SubHeader(block.title)
+                        is Block.IngredientRow -> IngredientRow(block, vm, scale)
+                        is Block.StepRow -> StepRow(block)
+                        is Block.TextBlock ->
+                            if (block.title == R.string.nutritional_values) NutritionSection(block.text, vm.baseServings(r)?.let { it.quantity * scale }, hashtag)
+                            else TextSection(stringResource(block.title), block.text, hashtag)
+                    }
                 }
-                item { Header(r, hashtag) }
-                ingredients(r, vm, scale) { scale = it }
-                directions(r)
-                if (r.nutritionalValues.isNotBlank()) item { TextSection(stringResource(R.string.nutritional_values), r.nutritionalValues, hashtag) }
-                if (r.notes.isNotBlank()) item { TextSection(stringResource(R.string.notes), r.notes, hashtag) }
             }
 
             FilledTonalIconButton(
@@ -152,6 +184,9 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                         if (r.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                         contentDescription = stringResource(if (r.isFavorite) R.string.remove_from_favorite_action else R.string.mark_as_favorite_action),
                     )
+                }
+                if (headings.size >= 2) IconButton(onClick = { outline = true }) {
+                    Icon(Icons.AutoMirrored.Filled.Toc, contentDescription = stringResource(R.string.jump_to))
                 }
                 IconButton(onClick = { vm.shareText()?.let { context.startActivity(Intent.createChooser(it, null)) } }) {
                     Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.share_action))
@@ -196,6 +231,16 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
         }
     }
 
+    if (outline) OutlineSheet(
+        headings = headings.map { (i, b) -> Triple(i, b.heading!!, b is Block.Sub) },
+        current = list.firstVisibleItemIndex,
+        onDismiss = { outline = false },
+        onPick = { index ->
+            outline = false
+            scope.launch { list.animateScrollToItem(index, -topInset) }
+        },
+    )
+
     if (confirmDelete) AlertDialog(
         onDismissRequest = { confirmDelete = false },
         icon = { Icon(Icons.Filled.Delete, null) },
@@ -237,72 +282,123 @@ private fun Header(r: Recipe, hashtag: (String) -> Unit) {
     }
 }
 
-private fun LazyListScope.ingredients(r: Recipe, vm: RecipeDetailsViewModel, scale: Float, setScale: (Float) -> Unit) {
-    val sections = RecipeSections.ingredientSections(r.ingredients)
-    if (sections.isEmpty()) return
-    item {
-        Row(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            SectionTitle(stringResource(R.string.ingredients), Modifier.weight(1f))
-            val base = vm.baseServings(r)
-            if (base != null) {
-                val servings = (base.quantity * scale).let { if (it % 1f == 0f) it.toInt().toString() else "%.1f".format(it) }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 12.dp)) {
-                    FilledTonalIconButton(
-                        onClick = { val n = (base.quantity * scale).toInt() - 1; if (n >= 1) setScale(n.toFloat() / base.quantity) },
-                        shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(36.dp),
-                    ) { Icon(Icons.Filled.Remove, stringResource(R.string.fewer_servings)) }
-                    Text(servings, style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.widthIn(min = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    FilledTonalIconButton(
-                        onClick = { val n = (base.quantity * scale).toInt() + 1; setScale(n.toFloat() / base.quantity) },
-                        shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(36.dp),
-                    ) { Icon(Icons.Filled.Add, stringResource(R.string.more_servings)) }
-                }
-            }
+/** The page as a flat list, so the outline can jump to any heading by its index. */
+private sealed interface Block {
+    val key: String? get() = null
+    val heading: String? get() = null
+
+    data object Photo : Block
+    data object NoPhoto : Block
+    data object Header : Block
+    data class IngredientsTitle(override val heading: String) : Block { override val key get() = "ingredients" }
+    data class DirectionsTitle(override val heading: String) : Block { override val key get() = "directions" }
+    data class Sub(val title: String, val id: String) : Block { override val key get() = id; override val heading get() = title }
+    data class IngredientRow(val ingredient: Ingredient, val index: Int, val count: Int) : Block
+    data class StepRow(val step: Direction, val index: Int, val count: Int) : Block
+    data class TextBlock(val title: Int, val text: String, override val heading: String) : Block { override val key get() = "t$title" }
+}
+
+private class Labels(val ingredients: String, val directions: String, val nutrition: String, val notes: String)
+
+private fun blocksFor(r: Recipe, labels: Labels): List<Block> = buildList {
+    add(if (r.imageName.isEmpty()) Block.NoPhoto else Block.Photo)
+    add(Block.Header)
+    val ingredients = RecipeSections.ingredientSections(r.ingredients)
+    if (ingredients.isNotEmpty()) {
+        add(Block.IngredientsTitle(labels.ingredients))
+        ingredients.forEachIndexed { s, section ->
+            section.title?.let { add(Block.Sub(it, "is$s")) }
+            section.items.forEachIndexed { i, ing -> add(Block.IngredientRow(ing, i, section.items.size)) }
         }
     }
-    sections.forEach { section ->
-        section.title?.let { title -> item { SubHeader(title) } }
-        val count = section.items.size
-        section.items.forEachIndexed { i, ingredient ->
-            item {
-                SegBlock(i, count, Modifier.padding(horizontal = 16.dp)) {
-                    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-                        val quantity = if (scale != 1f && ingredient.quantity.isNotEmpty()) vm.scaler.from(ingredient.quantity, scale) else ingredient.quantity
-                        Text(
-                            buildAnnotatedString {
-                                if (quantity.isNotBlank()) {
-                                    pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold)); append(quantity.trim()); pop(); append(" ")
-                                }
-                                append(ingredient.text.trim())
-                            },
-                            style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f),
-                        )
-                        if (vm.isSeasonal(ingredient.text)) {
-                            Icon(Icons.Filled.Eco, stringResource(R.string.seasonal_accessibility), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
-                        }
-                    }
-                }
+    val directions = RecipeSections.directionSections(r.directions)
+    if (directions.isNotEmpty()) {
+        add(Block.DirectionsTitle(labels.directions))
+        directions.forEachIndexed { s, section ->
+            section.title?.let { add(Block.Sub(it, "ds$s")) }
+            section.items.forEachIndexed { i, step -> add(Block.StepRow(step, i, section.items.size)) }
+        }
+    }
+    if (r.nutritionalValues.isNotBlank()) add(Block.TextBlock(R.string.nutritional_values, r.nutritionalValues, labels.nutrition))
+    if (r.notes.isNotBlank()) add(Block.TextBlock(R.string.notes, r.notes, labels.notes))
+}
+
+@Composable
+private fun IngredientsTitle(r: Recipe, vm: RecipeDetailsViewModel, scale: Float, setScale: (Float) -> Unit) {
+    Row(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        SectionTitle(stringResource(R.string.ingredients), Modifier.weight(1f))
+        val base = vm.baseServings(r)
+        if (base != null) {
+            val servings = (base.quantity * scale).let { if (it % 1f == 0f) it.toInt().toString() else "%.1f".format(it) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 12.dp)) {
+                FilledTonalIconButton(
+                    onClick = { val n = (base.quantity * scale).toInt() - 1; if (n >= 1) setScale(n.toFloat() / base.quantity) },
+                    shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(36.dp),
+                ) { Icon(Icons.Filled.Remove, stringResource(R.string.fewer_servings)) }
+                Text(servings, style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.widthIn(min = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                FilledTonalIconButton(
+                    onClick = { val n = (base.quantity * scale).toInt() + 1; setScale(n.toFloat() / base.quantity) },
+                    shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(36.dp),
+                ) { Icon(Icons.Filled.Add, stringResource(R.string.more_servings)) }
             }
         }
     }
 }
 
-private fun LazyListScope.directions(r: Recipe) {
-    val sections = RecipeSections.directionSections(r.directions)
-    if (sections.isEmpty()) return
-    item { SectionTitle(stringResource(R.string.directions), Modifier.padding(horizontal = 20.dp).padding(top = 12.dp)) }
-    sections.forEach { section ->
-        section.title?.let { title -> item { SubHeader(title) } }
-        val count = section.items.size
-        section.items.forEachIndexed { i, step ->
-            item {
-                SegBlock(i, count, Modifier.padding(horizontal = 16.dp)) {
-                    Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
-                        ShapeBadge(step.position.toString(), stepShapes[(step.position - 1) % stepShapes.size])
-                        Spacer(Modifier.size(12.dp))
-                        Text(step.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp))
+@Composable
+private fun IngredientRow(block: Block.IngredientRow, vm: RecipeDetailsViewModel, scale: Float) {
+    val ingredient = block.ingredient
+    SegBlock(block.index, block.count, Modifier.padding(horizontal = 16.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+            val quantity = if (scale != 1f && ingredient.quantity.isNotEmpty()) vm.scaler.from(ingredient.quantity, scale) else ingredient.quantity
+            Text(
+                buildAnnotatedString {
+                    if (quantity.isNotBlank()) {
+                        pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold)); append(quantity.trim()); pop(); append(" ")
                     }
-                }
+                    append(ingredient.text.trim())
+                },
+                style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun StepRow(block: Block.StepRow) {
+    val step = block.step
+    SegBlock(block.index, block.count, Modifier.padding(horizontal = 16.dp)) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+            ShapeBadge(step.position.toString(), stepShapes[(step.position - 1) % stepShapes.size])
+            Spacer(Modifier.size(12.dp))
+            Text(step.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp))
+        }
+    }
+}
+
+/** Like the outline in Google Docs: every heading of the recipe, tap one to scroll to it. */
+@Composable
+private fun OutlineSheet(headings: List<Triple<Int, String, Boolean>>, current: Int, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    val active = headings.lastOrNull { it.first <= current }?.first
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Text(
+            stringResource(R.string.jump_to), style = MaterialTheme.typography.titleLargeEmphasized,
+            modifier = Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp),
+        )
+        LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
+            items(headings) { (index, title, sub) ->
+                val selected = index == active
+                Text(
+                    title,
+                    style = if (sub) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.titleMedium,
+                    color = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
+                        .clip(CircleShape)
+                        .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else androidx.compose.ui.graphics.Color.Transparent)
+                        .clickable { onPick(index) }
+                        .padding(start = if (sub) 36.dp else 16.dp, end = 16.dp, top = 14.dp, bottom = 14.dp),
+                )
             }
         }
     }
@@ -314,6 +410,29 @@ private fun SubHeader(title: String) {
         title, style = MaterialTheme.typography.titleMediumEmphasized, color = MaterialTheme.colorScheme.onSurface,
         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 8.dp),
     )
+}
+
+/**
+ * Nutrition from recipe sites is per serving, so it stays the same when you change the servings. The toggle shows
+ * the whole recipe instead: every number multiplied by the servings you are making.
+ */
+@Composable
+private fun NutritionSection(text: String, servings: Float?, hashtag: (String) -> Unit) {
+    var total by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.padding(horizontal = 16.dp)) {
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            SectionTitle(stringResource(R.string.nutritional_values), Modifier.padding(horizontal = 4.dp).weight(1f))
+        }
+        if (servings != null && servings > 0f) {
+            val n = if (servings % 1f == 0f) servings.toInt().toString() else "%.1f".format(servings)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                SegmentedButton(selected = !total, onClick = { total = false }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.per_serving)) }
+                SegmentedButton(selected = total, onClick = { total = true }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.all_servings, n)) }
+            }
+        }
+        val shown = if (total && servings != null) NutritionScaler.scale(NutritionScaler.withoutServingLines(text), servings) else text
+        SegBlock(0, 1) { Text(linkified(shown, hashtag), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(16.dp)) }
+    }
 }
 
 @Composable

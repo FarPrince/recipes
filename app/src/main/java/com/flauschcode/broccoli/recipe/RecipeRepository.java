@@ -8,8 +8,6 @@ import androidx.room.Transaction;
 import com.flauschcode.broccoli.category.Category;
 import com.flauschcode.broccoli.category.CategoryRepository;
 import com.flauschcode.broccoli.recipe.images.RecipeImageService;
-import com.flauschcode.broccoli.seasons.SeasonalCalendar;
-import com.flauschcode.broccoli.seasons.SeasonalCalendarHolder;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -26,14 +24,12 @@ public class RecipeRepository {
 
     private final RecipeDAO recipeDAO;
     private final RecipeImageService recipeImageService;
-    private final SeasonalCalendarHolder seasonalCalendarHolder;
     private final CategoryRepository categoryRepository;
 
     @Inject
-    RecipeRepository(RecipeDAO recipeDAO, RecipeImageService recipeImageService, SeasonalCalendarHolder seasonalCalendarHolder, CategoryRepository categoryRepository) {
+    RecipeRepository(RecipeDAO recipeDAO, RecipeImageService recipeImageService, CategoryRepository categoryRepository) {
         this.recipeDAO = recipeDAO;
         this.recipeImageService = recipeImageService;
-        this.seasonalCalendarHolder = seasonalCalendarHolder;
         this.categoryRepository = categoryRepository;
     }
 
@@ -41,11 +37,6 @@ public class RecipeRepository {
         Category category = criteria.getCategory();
         String searchTerm = criteria.getSearchTerm();
 
-        if (!criteria.getSeasonalTerms().isEmpty()) {
-            String wildcardQuery = getSanitizedWildcardQuery(searchTerm);
-            String seasonalTerm = buildQueryFor(criteria.getSeasonalTerms());
-            return "".equals(searchTerm)? recipeDAO.findSeasonal(seasonalTerm) : recipeDAO.searchForSeasonal(seasonalTerm, wildcardQuery);
-        }
 
         if (category.equals(categoryRepository.getAllRecipesCategory()) || category.equals(categoryRepository.getFavoritesCategory())) {
             List<Boolean> favoriteStates = getChosenFavoriteStates(category);
@@ -54,10 +45,6 @@ public class RecipeRepository {
 
         if (category.equals(categoryRepository.getUnassignedRecipesCategory())) {
             return "".equals(searchTerm)? findUnassigned() : searchForUnassigned(searchTerm);
-        }
-
-        if (category.equals(categoryRepository.getSeasonalRecipesCategory())) {
-            return "".equals(searchTerm)? findSeasonal() : searchForSeasonal(searchTerm);
         }
 
         return "".equals(searchTerm)? filterBy(category) : filterByAndSearchFor(category, searchTerm);
@@ -90,34 +77,10 @@ public class RecipeRepository {
         return recipeDAO.searchForUnassigned(wildcardQuery);
     }
 
-    private LiveData<List<Recipe>> findSeasonal() {
-        String seasonalSearchTerm = getSeasonalSearchTerm();
-        return recipeDAO.findSeasonal(seasonalSearchTerm);
-    }
-
-    private LiveData<List<Recipe>> searchForSeasonal(String term) {
-        String wildcardQuery = getSanitizedWildcardQuery(term);
-        String seasonalSearchTerm = getSeasonalSearchTerm();
-        return recipeDAO.searchForSeasonal(seasonalSearchTerm, wildcardQuery);
-    }
-
     private static String getSanitizedWildcardQuery(String term) {
         String trailingDashesRemoved = term.replaceFirst("^-+", "");
         String quotesEscaped = trailingDashesRemoved.replace("\"", "");
         return String.format("%s*", quotesEscaped);
-    }
-
-    private String getSeasonalSearchTerm() {
-        Optional<SeasonalCalendar> seasonalCalendarOptional = seasonalCalendarHolder.get();
-        if (seasonalCalendarOptional.isPresent()) {
-            SeasonalCalendar seasonalCalendar = seasonalCalendarOptional.get();
-            return buildQueryFor(seasonalCalendar.getSearchTermsForCurrentMonth());
-        }
-        return "";
-    }
-
-    private String buildQueryFor(Collection<String> seasonalTerms) {
-        return seasonalTerms.stream().map(term -> "\"" + term + "\"").collect(Collectors.joining(" OR "));
     }
 
     private List<Boolean> getChosenFavoriteStates(Category category) {
@@ -181,12 +144,10 @@ public class RecipeRepository {
     public static class SearchCriteria {
         private Category category;
         private String searchTerm;
-        private List<String> seasonalTerms;
 
-        public SearchCriteria(Category category, String searchTerm, List<String> seasonalTerms) {
+        public SearchCriteria(Category category, String searchTerm) {
             this.category = category;
             this.searchTerm = searchTerm;
-            this.seasonalTerms = seasonalTerms;
         }
 
         public Category getCategory() {
@@ -197,20 +158,12 @@ public class RecipeRepository {
             return searchTerm;
         }
 
-        public List<String> getSeasonalTerms() {
-            return seasonalTerms;
-        }
-
         public void setCategory(Category category) {
             this.category = category;
         }
 
         public void setSearchTerm(String searchTerm) {
             this.searchTerm = searchTerm;
-        }
-
-        public void setSeasonalTerms(List<String> seasonalTerms) {
-            this.seasonalTerms = seasonalTerms;
         }
     }
 
