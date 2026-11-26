@@ -15,14 +15,24 @@ public class PageableRecipe {
         this.pages.add(page);
     }
 
-    static class Page {
+    public static class Page {
 
         private String title;
         private String text;
+        private String section;
 
         public Page(String title, String text) {
+            this(title, text, null);
+        }
+
+        public Page(String title, String text, String section) {
             this.title = title;
             this.text = text;
+            this.section = section;
+        }
+
+        public String getSection() {
+            return section;
         }
 
         public String getTitle() {

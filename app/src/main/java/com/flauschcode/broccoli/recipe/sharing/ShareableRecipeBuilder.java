@@ -1,5 +1,8 @@
 package com.flauschcode.broccoli.recipe.sharing;
 
+import com.flauschcode.broccoli.recipe.sections.RecipeLine;
+import com.flauschcode.broccoli.recipe.sections.RecipeSections;
+
 import android.app.Application;
 import android.net.Uri;
 
@@ -59,13 +62,25 @@ public class ShareableRecipeBuilder {
 
         if(!"".equals(recipe.getIngredients())) {
             stringBuilder.append(getIngredientsString()).append(":\n");
-            IngredientBuilder.from(recipe.getIngredients()).forEach(ingredient -> stringBuilder.append("- ").append(ingredient.getQuantity()).append(ingredient.getText()).append("\n"));
+            RecipeSections.ingredientLines(recipe.getIngredients()).forEach(line -> {
+                if (line instanceof RecipeLine.Header header) {
+                    stringBuilder.append(header.getTitle()).append(":\n");
+                } else if (line instanceof RecipeLine.IngredientItem item) {
+                    stringBuilder.append("- ").append(item.getIngredient().getQuantity()).append(item.getIngredient().getText()).append("\n");
+                }
+            });
             stringBuilder.append("\n");
         }
 
         if(!"".equals(recipe.getDirections())) {
             stringBuilder.append(getDirectionsString()).append(":\n");
-            DirectionBuilder.from(recipe.getDirections()).forEach(direction -> stringBuilder.append(direction.getPosition()).append(". ").append(direction.getText()).append("\n"));
+            RecipeSections.directionLines(recipe.getDirections()).forEach(line -> {
+                if (line instanceof RecipeLine.Header header) {
+                    stringBuilder.append(header.getTitle()).append(":\n");
+                } else if (line instanceof RecipeLine.Step step) {
+                    stringBuilder.append(step.getDirection().getPosition()).append(". ").append(step.getDirection().getText()).append("\n");
+                }
+            });
             stringBuilder.append("\n");
         }
 

@@ -3,18 +3,19 @@ package com.flauschcode.broccoli.recipe.importing;
 import android.app.Application;
 import android.util.Log;
 
+import com.flauschcode.broccoli.R;
 import com.flauschcode.broccoli.recipe.Recipe;
 import com.flauschcode.broccoli.recipe.images.RecipeImageService;
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-import org.json.JSONTokener;
+import com.flauschcode.broccoli.recipe.importing.scraper.RecipeScraper;
+import com.flauschcode.broccoli.recipe.importing.scraper.ScrapedRecipe;
+
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
-import org.jsoup.nodes.Element;
-import org.jsoup.select.Elements;
 
 import java.io.IOException;
+import java.net.URL;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -23,14 +24,10 @@ import javax.inject.Inject;
 
 public class RecipeImportService {
 
-    private static final String USER_AGENT = "Mozilla/5.0";
-
-    private static final String FIELD_GRAPH = "@graph";
-    private static final String FIELD_TYPE = "@type";
-    private static final String TYPE_RECIPE = "Recipe";
+    private static final String USER_AGENT = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36";
 
     private final Application application;
-    private final RecipeImageService  recipeImageService;
+    private final RecipeImageService recipeImageService;
 
     @Inject
     public RecipeImportService(Application application, RecipeImageService recipeImageService) {
@@ -42,80 +39,48 @@ public class RecipeImportService {
         return CompletableFuture.supplyAsync(() -> {
             Document document;
             try {
-                document = Jsoup.connect(url).userAgent(USER_AGENT).get();
+                document = Jsoup.connect(url).userAgent(USER_AGENT).timeout(20_000).get();
             } catch (IOException e) {
                 throw new CompletionException(e);
             }
 
-            Elements jsonLds = document.select("script[type=\"application/ld+json\"]");
-
-            Optional<JSONObject> recipeJsonLd = findRecipeIn(jsonLds);
-            if (recipeJsonLd.isPresent()) {
-                return new ImportableRecipeBuilder(application, recipeImageService).withRecipeJsonLd(recipeJsonLd.get()).from(url).build();
+            ScrapedRecipe scraped = new RecipeScraper(nutritionLabels()).scrape(document, url);
+            if (scraped == null) {
+                return Optional.empty();
             }
-
-            return Optional.empty();
+            return Optional.of(toRecipe(scraped));
         });
     }
 
-    private Optional<JSONObject> findRecipeIn(Elements jsonLds) {
-        for (Element element : jsonLds) {
+    private Map<String, String> nutritionLabels() {
+        Map<String, String> labels = new LinkedHashMap<>();
+        labels.put("servingSize", application.getString(R.string.serving));
+        labels.put("calories", application.getString(R.string.calories));
+        labels.put("fatContent", application.getString(R.string.fat));
+        labels.put("carbohydrateContent", application.getString(R.string.carbohydrates));
+        labels.put("proteinContent", application.getString(R.string.protein));
+        return labels;
+    }
+
+    private Recipe toRecipe(ScrapedRecipe scraped) {
+        Recipe recipe = new Recipe();
+        recipe.setTitle(scraped.getTitle());
+        recipe.setDescription(scraped.getDescription());
+        recipe.setServings(scraped.getServings());
+        recipe.setPreparationTime(scraped.getPreparationTime());
+        recipe.setIngredients(scraped.getIngredientsText());
+        recipe.setDirections(scraped.getDirectionsText());
+        recipe.setNutritionalValues(scraped.getNutritionalValues());
+        recipe.setSource(scraped.getSource());
+
+        if (scraped.getImageUrl() != null) {
             try {
-
-                Object json = new JSONTokener(element.data()).nextValue();
-
-                if (theRecipeIsTheTopLevelObject(json)) {
-                    return Optional.of((JSONObject) json);
-                }
-
-                if (thereIsAGraphObject(json)) {
-                    JSONArray graph = ((JSONObject) json).getJSONArray(FIELD_GRAPH);
-
-                    Optional<JSONObject> optionalRecipe = findRecipeIn(graph);
-                    if (optionalRecipe.isPresent()) {
-                        return optionalRecipe;
-                    }
-                }
-
-                if (theTopLevelStructureIsAnArray(json)) {
-                    Optional<JSONObject> optionalRecipe = findRecipeIn((JSONArray) json);
-                    if (optionalRecipe.isPresent()) {
-                        return optionalRecipe;
-                    }
-                }
-
-            } catch (JSONException e) {
-                Log.e(getClass().getName(), e.getMessage());
-                return Optional.empty();
+                recipe.setImageName(recipeImageService.downloadImageToCache(new URL(scraped.getImageUrl())));
+            } catch (IOException e) {
+                Log.e(getClass().getName(), String.valueOf(e.getMessage()));
             }
         }
-        return Optional.empty();
-    }
-
-    private Optional<JSONObject> findRecipeIn(JSONArray jsonArray) throws JSONException {
-        for (int i=0; i<jsonArray.length(); i++) {
-            JSONObject child = jsonArray.getJSONObject(i);
-            if (isRecipe(child)) {
-                return Optional.of(child);
-            }
-        }
-        return Optional.empty();
-    }
-
-    private boolean isRecipe(JSONObject jsonObject) {
-        return jsonObject.has(FIELD_TYPE) && jsonObject.optString(FIELD_TYPE).contains(TYPE_RECIPE);
-    }
-
-    private boolean theTopLevelStructureIsAnArray(Object json) {
-        return json instanceof JSONArray;
-    }
-
-    private boolean thereIsAGraphObject(Object json) {
-        return json instanceof JSONObject jsonObject && jsonObject.has(FIELD_GRAPH);
-    }
-
-    private boolean theRecipeIsTheTopLevelObject(Object json) {
-        return json instanceof JSONObject jsonObject && isRecipe((jsonObject));
+        return recipe;
     }
 
 }

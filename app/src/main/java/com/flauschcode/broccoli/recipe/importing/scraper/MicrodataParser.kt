@@ -1,0 +1,45 @@
+package com.flauschcode.broccoli.recipe.importing.scraper
+
+import com.flauschcode.broccoli.recipe.importing.DurationFormatter
+import org.jsoup.nodes.Document
+import org.jsoup.nodes.Element
+import java.time.Duration
+
+/** Fallback for pages that describe the recipe with schema.org microdata (`itemprop`) instead of JSON-LD. */
+internal class MicrodataParser {
+
+    fun parse(document: Document, url: String): ScrapedRecipe? {
+        val root = document.selectFirst("[itemscope][itemtype~=(?i)schema\\.org/Recipe]") ?: return null
+        val ingredients = props(root, "recipeIngredient").ifEmpty { props(root, "ingredients") }
+            .map { value(it) }.filter { it.isNotEmpty() }
+        val directions = props(root, "recipeInstructions").flatMap { el ->
+            val items = el.select("li")
+            if (items.isNotEmpty()) items.map { it.text().trim() }
+            else el.select("[itemprop=text]").map { it.text().trim() }.ifEmpty { listOf(value(el)) }
+        }.filter { it.isNotEmpty() }
+        if (ingredients.isEmpty() && directions.isEmpty()) return null
+        return ScrapedRecipe(
+            title = props(root, "name").firstOrNull()?.let(::value).orEmpty(),
+            description = props(root, "description").firstOrNull()?.let(::value).orEmpty(),
+            servings = props(root, "recipeYield").firstOrNull()?.let(::value).orEmpty(),
+            preparationTime = (props(root, "totalTime") + props(root, "cookTime")).firstNotNullOfOrNull { el ->
+                try { Duration.parse(attrOrText(el)) } catch (e: Exception) { null }
+            }?.let { DurationFormatter.format(it) }.orEmpty(),
+            ingredients = ingredients,
+            directions = directions,
+            imageUrl = props(root, "image").firstOrNull()?.let { el ->
+                listOf("abs:content", "abs:src", "abs:href", "abs:data-src").map { el.attr(it) }.firstOrNull { it.isNotEmpty() }
+            },
+            source = url,
+        )
+    }
+
+    /** Properties of [root] itself, not of nested items such as a nested HowToStep or the author. */
+    private fun props(root: Element, name: String): List<Element> =
+        root.select("[itemprop~=(^|\\s)$name(\\s|$)]").filter { el -> el.parents().takeWhile { it != root }.none { it.hasAttr("itemscope") && it.attr("itemprop") != "recipeInstructions" } }
+
+    private fun value(el: Element): String = Text.clean(attrOrText(el))
+
+    private fun attrOrText(el: Element): String =
+        el.attr("content").ifEmpty { el.attr("datetime") }.ifEmpty { el.text() }.trim()
+}

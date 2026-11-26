@@ -7,7 +7,7 @@ public class Direction {
     private int position;
     private String text;
 
-    Direction(int position, String text) {
+    public Direction(int position, String text) {
         this.position = position;
         this.text = text;
     }

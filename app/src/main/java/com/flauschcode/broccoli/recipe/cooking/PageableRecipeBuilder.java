@@ -1,5 +1,9 @@
 package com.flauschcode.broccoli.recipe.cooking;
 
+import com.flauschcode.broccoli.recipe.sections.RecipeLine;
+import com.flauschcode.broccoli.recipe.sections.RecipeSections;
+import com.flauschcode.broccoli.recipe.sections.Section;
+
 import android.app.Application;
 
 import com.flauschcode.broccoli.R;
@@ -43,18 +47,25 @@ public class PageableRecipeBuilder {
             return pageableRecipe;
         }
 
-        List<Ingredient> ingredients = IngredientBuilder.from(recipe.getIngredients());
-
+        List<Section<Ingredient>> sections = RecipeSections.ingredientSections(recipe.getIngredients());
         if (scaleFactor != MINUS_ONE) {
-            ingredients.forEach(ingredient -> ingredient.setQuantity(scaledQuantityBuilder.from(ingredient.getQuantity(), scaleFactor)));
+            sections.forEach(section -> section.getItems().forEach(ingredient -> ingredient.setQuantity(scaledQuantityBuilder.from(ingredient.getQuantity(), scaleFactor))));
         }
 
-        if (!ingredients.isEmpty()) {
-            pageableRecipe.addPage(new PageableRecipe.Page(getIngredientsString(), ingredients.stream().map(ingredient -> ingredient.getQuantity() + ingredient.getText()).collect(Collectors.joining("\n"))));
+        if (!sections.isEmpty()) {
+            String text = sections.stream().map(section -> {
+                String items = section.getItems().stream().map(ingredient -> ingredient.getQuantity() + ingredient.getText()).collect(Collectors.joining("\n"));
+                return section.getTitle() == null ? items : section.getTitle() + ":\n" + items;
+            }).collect(Collectors.joining("\n\n"));
+            pageableRecipe.addPage(new PageableRecipe.Page(getIngredientsString(), text));
         }
 
-        List<Direction> directions = DirectionBuilder.from(recipe.getDirections());
-        directions.forEach(direction -> pageableRecipe.addPage(new PageableRecipe.Page(String.valueOf(direction.getPosition()), direction.getText())));
+        RecipeSections.directionLines(recipe.getDirections()).forEach(line -> {
+            if (line instanceof RecipeLine.Step step) {
+                String title = String.valueOf(step.getDirection().getPosition());
+                pageableRecipe.addPage(new PageableRecipe.Page(title, step.getDirection().getText(), step.getSection()));
+            }
+        });
 
         return pageableRecipe;
     }

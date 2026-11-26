@@ -2,8 +2,8 @@ package com.flauschcode.broccoli.recipe.importing;
 
 public class ImportableRecipeExamples {
 
-    static final String URL_CHEFKOCH = "https://www.chefkoch.de/rezepte/3212051478029180/Vegane-Chocolate-Chip-Cookies.html";
-    static final String RECIPE_CHEFKOCH = """
+    public static final String URL_CHEFKOCH = "https://www.chefkoch.de/rezepte/3212051478029180/Vegane-Chocolate-Chip-Cookies.html";
+    public static final String RECIPE_CHEFKOCH = """
                     {
                       "@context": "http://schema.org",
                       "@type": "Recipe",
@@ -123,7 +123,7 @@ public class ImportableRecipeExamples {
                     }
             """;
 
-    static final String MINIMIZED_RECIPE_JSONLD = """
+    public static final String MINIMIZED_RECIPE_JSONLD = """
             {
               "@context": "http://schema.org",
               "@type": "Recipe",
@@ -133,8 +133,8 @@ public class ImportableRecipeExamples {
             }
             """;
 
-    static final String URL_YOAST = "https://stilettosandsprouts.de/vegane-fenchel-pasta/";
-    static final String RECIPE_YOAST = """
+    public static final String URL_YOAST = "https://stilettosandsprouts.de/vegane-fenchel-pasta/";
+    public static final String RECIPE_YOAST = """
             {
               "@context": "http://schema.org/",
               "@type": "Recipe",
@@ -212,8 +212,8 @@ public class ImportableRecipeExamples {
             }
             """;
 
-    static final String URL_YOAST_WITH_SECTIONS = "https://veggie-einhorn.de/saftiger-veganer-zitronenkuchen/";
-    static final String RECIPE_YOAST_WITH_SECTIONS = """
+    public static final String URL_YOAST_WITH_SECTIONS = "https://veggie-einhorn.de/saftiger-veganer-zitronenkuchen/";
+    public static final String RECIPE_YOAST_WITH_SECTIONS = """
             {
               "@context": "http://schema.org/",
               "@type": "Recipe",
@@ -386,9 +386,9 @@ public class ImportableRecipeExamples {
             }
             """;
 
-    static final String URL_ARRIFIED_TYPE = "https://www.allrecipes.com/recipe/147103/delicious-egg-salad-for-sandwiches/";
+    public static final String URL_ARRIFIED_TYPE = "https://www.allrecipes.com/recipe/147103/delicious-egg-salad-for-sandwiches/";
 
-    static final String RECIPE_ARRIFIED_TYPE = """
+    public static final String RECIPE_ARRIFIED_TYPE = """
             {
               "@context": "http://schema.org",
               "@type": [
@@ -539,9 +539,9 @@ public class ImportableRecipeExamples {
             }
             """;
 
-    static final String URL_ARRIFIED_IMAGES = "https://https://www.ndr.de/ratgeber/kochen/rezepte/Auberginen-Curry-mit-Reis,auberginencurry104.html";
+    public static final String URL_ARRIFIED_IMAGES = "https://https://www.ndr.de/ratgeber/kochen/rezepte/Auberginen-Curry-mit-Reis,auberginencurry104.html";
 
-    static final String RECIPE_ARRIFIED_IMAGES = """
+    public static final String RECIPE_ARRIFIED_IMAGES = """
             {
               "@context": "https://schema.org",
               "@type": "Recipe",

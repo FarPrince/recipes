@@ -1,5 +1,8 @@
 package com.flauschcode.broccoli.recipe.ingredients;
 
+import com.flauschcode.broccoli.recipe.sections.RecipeSections;
+import java.util.Objects;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -28,15 +31,23 @@ public class IngredientBuilder {
         }
 
         return NEW_LINE_PATTERN.splitAsStream(ingredients)
-                .map(s -> s.replaceFirst("^\\s*[-–](?!$)", ""))
-                .map(String::trim)
-                .filter(s -> !s.isEmpty())
-                .map(s -> {
-                    Matcher matcher = RANGE_PATTERN.matcher(s);
-                    String quantity = matcher.find()? matcher.group() : "";
-                    return new Ingredient(quantity, s.replaceFirst(quantity, ""));
-                })
+                .filter(s -> !RecipeSections.isHeader(s))
+                .map(IngredientBuilder::parse)
+                .filter(Objects::nonNull)
                 .collect(Collectors.toList());
+    }
+
+    /** Parses a single ingredient line, or returns null if the line is blank. Section headers are not handled here. */
+    public static Ingredient parse(String line) {
+        String s = line.replaceFirst("^\\s*[-–](?!$)", "").trim();
+        if (s.isEmpty()) {
+            return null;
+        }
+        Matcher matcher = RANGE_PATTERN.matcher(s);
+        if (matcher.find()) {
+            return new Ingredient(matcher.group(), s.substring(matcher.end()));
+        }
+        return new Ingredient("", s);
     }
 
 }

@@ -1,5 +1,7 @@
 package com.flauschcode.broccoli.recipe.directions;
 
+import com.flauschcode.broccoli.recipe.sections.RecipeSections;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
@@ -19,6 +21,7 @@ public class DirectionBuilder {
         }
 
         String[] split = newLinePattern.splitAsStream(directions)
+                .filter(s -> !RecipeSections.isHeader(s))
                 .map(s -> s.replaceFirst("^\\s*(\\d+\\.)(?!$)", ""))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())

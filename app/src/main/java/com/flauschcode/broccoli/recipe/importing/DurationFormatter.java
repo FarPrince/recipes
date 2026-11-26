@@ -3,11 +3,11 @@ package com.flauschcode.broccoli.recipe.importing;
 import java.time.Duration;
 
 // java.time and Android don't yet have a way to get nice word based durations :(
-class DurationFormatter {
+public class DurationFormatter {
 
     private DurationFormatter() {}
 
-    static String format(Duration duration) {
+    public static String format(Duration duration) {
         long days = duration.toDays();
         long hours = duration.minusDays(days).toHours();
         long minutes = duration.minusDays(days).minusHours(hours).toMinutes();
