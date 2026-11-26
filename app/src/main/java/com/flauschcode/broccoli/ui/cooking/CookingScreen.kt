@@ -1,0 +1,217 @@
+package com.flauschcode.broccoli.ui.cooking
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import com.flauschcode.broccoli.R
+import com.flauschcode.broccoli.recipe.Recipe
+import com.flauschcode.broccoli.recipe.sections.RecipeSections
+import com.flauschcode.broccoli.ui.components.SegBlock
+import com.flauschcode.broccoli.ui.components.ShapeBadge
+import com.flauschcode.broccoli.ui.details.RecipeDetailsViewModel
+import com.flauschcode.broccoli.ui.graphViewModel
+import com.flauschcode.broccoli.ui.theme.FieldShape
+import kotlinx.coroutines.launch
+
+private sealed interface CookPage {
+    data object Ingredients : CookPage
+    data class Step(val number: Int, val text: String, val section: String?) : CookPage
+}
+
+@Composable
+fun CookingScreen(id: Long, close: () -> Unit) {
+    val vm = graphViewModel(key = "details-$id") { RecipeDetailsViewModel(it, id) }
+    val recipe by vm.recipe.collectAsState()
+    val r = recipe ?: return
+    var scale by rememberSaveable { mutableFloatStateOf(1f) }
+    var scaling by remember { mutableStateOf(false) }
+
+    val view = LocalView.current
+    DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+
+    val ingredientSections = remember(r.ingredients) { RecipeSections.ingredientSections(r.ingredients) }
+    val pages = remember(r.ingredients, r.directions) {
+        val steps = RecipeSections.directionSections(r.directions).flatMap { s -> s.items.map { CookPage.Step(it.position, it.text, s.title) } }
+        (if (ingredientSections.isNotEmpty()) listOf(CookPage.Ingredients) else emptyList()) + steps
+    }
+    val pager = rememberPagerState { pages.size.coerceAtLeast(1) }
+    val scope = rememberCoroutineScope()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(r.title, maxLines = 1) },
+                navigationIcon = { IconButton(onClick = close) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } },
+                actions = {
+                    if (ingredientSections.isNotEmpty()) IconButton(onClick = { scaling = true }) { Icon(Icons.Filled.Tune, stringResource(R.string.adjust_ingredients)) }
+                },
+            )
+        },
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            if (pages.isEmpty()) {
+                Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                    Text(stringResource(R.string.no_ingredients_and_directions_message), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
+                }
+                return@Column
+            }
+            LinearWavyProgressIndicator(
+                progress = { (pager.currentPage + 1f) / pages.size },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            )
+            HorizontalPager(pager, modifier = Modifier.weight(1f)) { index ->
+                Column(
+                    Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+                        when (val page = pages[index]) {
+                            CookPage.Ingredients -> IngredientsPage(r, ingredientSections, scale, vm)
+                            is CookPage.Step -> StepPage(page, pages.count { it is CookPage.Step })
+                        }
+                    }
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FilledTonalButton(
+                    onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } },
+                    enabled = pager.currentPage > 0, shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.weight(1f).size(height = 56.dp, width = 0.dp),
+                ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.previous)) }
+                val last = pager.currentPage == pages.lastIndex
+                Button(
+                    onClick = { if (last) close() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.weight(2f).size(height = 56.dp, width = 0.dp),
+                ) {
+                    Icon(if (last) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward, null)
+                    Text(stringResource(if (last) R.string.done else R.string.next), Modifier.padding(start = 8.dp))
+                }
+            }
+        }
+    }
+
+    if (scaling) ScalingDialog(r, vm, scale, onDismiss = { scaling = false }, onScale = { scale = it; scaling = false })
+}
+
+@Composable
+private fun IngredientsPage(r: Recipe, sections: List<com.flauschcode.broccoli.recipe.sections.Section<com.flauschcode.broccoli.recipe.ingredients.Ingredient>>, scale: Float, vm: RecipeDetailsViewModel) {
+    Text(stringResource(R.string.ingredients), style = MaterialTheme.typography.displaySmallEmphasized, color = MaterialTheme.colorScheme.primary)
+    if (scale != 1f) Text("×" + "%.2f".format(scale).trimEnd('0').trimEnd('.'), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Spacer(Modifier.size(16.dp))
+    sections.forEach { section ->
+        section.title?.let { Text(it, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) }
+        section.items.forEachIndexed { i, ingredient ->
+            SegBlock(i, section.items.size) {
+                val q = ingredient.quantity.let { if (scale != 1f && it.isNotEmpty()) vm.scaler.from(it, scale) else it }.trim()
+                Row(Modifier.padding(16.dp)) {
+                    if (q.isNotEmpty()) Text(q, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 12.dp))
+                    Text(ingredient.text.trim(), style = MaterialTheme.typography.titleLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepPage(page: CookPage.Step, total: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        ShapeBadge(page.number.toString(), MaterialShapes.Cookie9Sided, Modifier.size(56.dp))
+        Spacer(Modifier.size(12.dp))
+        Text(stringResource(R.string.step_of, page.number, total), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    page.section?.let { SuggestionChip(onClick = {}, label = { Text(it) }, modifier = Modifier.padding(top = 12.dp)) }
+    Spacer(Modifier.size(16.dp))
+    Text(page.text, style = MaterialTheme.typography.headlineSmall)
+}
+
+@Composable
+private fun ScalingDialog(r: Recipe, vm: RecipeDetailsViewModel, current: Float, onDismiss: () -> Unit, onScale: (Float) -> Unit) {
+    val base = vm.baseServings(r)
+    var simple by rememberSaveable { mutableStateOf(base != null) }
+    var servings by rememberSaveable { mutableStateOf(base?.let { (it.quantity * current).toInt().toString() } ?: "1") }
+    var factor by rememberSaveable { mutableStateOf(current.toString()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.adjust_ingredients)) },
+        text = {
+            Column {
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    SegmentedButton(selected = simple, enabled = base != null, onClick = { simple = true }, shape = SegmentedButtonDefaults.itemShape(0, 2)) { Text(stringResource(R.string.scaling_simple)) }
+                    SegmentedButton(selected = !simple, onClick = { simple = false }, shape = SegmentedButtonDefaults.itemShape(1, 2)) { Text(stringResource(R.string.scaling_pro)) }
+                }
+                Spacer(Modifier.size(16.dp))
+                if (simple) OutlinedTextField(servings, { servings = it.filter(Char::isDigit) }, label = { Text(stringResource(R.string.servings)) }, suffix = { Text(base?.label.orEmpty()) }, singleLine = true, shape = FieldShape, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                else OutlinedTextField(factor, { factor = it }, label = { Text(stringResource(R.string.scaling_factor)) }, singleLine = true, shape = FieldShape, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val s = if (simple && base != null) servings.toIntOrNull()?.takeIf { it > 0 }?.let { it.toFloat() / base.quantity }
+                else factor.replace(',', '.').toFloatOrNull()?.takeIf { it > 0 }
+                if (s != null) onScale(s)
+            }) { Text(stringResource(android.R.string.ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+    )
+}

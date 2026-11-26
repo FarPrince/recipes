@@ -7,4 +7,6 @@
 
     <color name="gray_600">#757575</color>
     <color name="gray_400">#bdbdbd</color>
+    <color name="window_light">#F7FBF1</color>
+    <color name="window_dark">#10140F</color>
 </resources>

@@ -161,6 +161,11 @@ public class RecipeRepository {
         ).whenComplete((v, e) -> DataChanges.notifyChanged());
     }
 
+    /** Blocking lookup; null if the recipe does not exist. Kotlin callers use the suspending findById. */
+    public Recipe findByIdBlocking(long recipeId) {
+        return recipeDAO.findById(recipeId);
+    }
+
     public CompletableFuture<Recipe> findByUuid(String uuid) {
         return CompletableFuture.supplyAsync(() -> recipeDAO.findByUuid(uuid));
     }

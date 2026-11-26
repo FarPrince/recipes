@@ -1,3 +1,15 @@
+# Broccoli M3E (fork)
+
+A fork of [Broccoli](https://github.com/flauschtrud/broccoli) with:
+
+- **Material 3 Expressive UI in Jetpack Compose**: dynamic colour, expressive motion, segmented lists, a floating toolbar on recipes, a wavy progress bar in the cooking assistant, a bottom bar on phones and a rail on tablets.
+- **Recipe sections**: a line starting with `# ` in ingredients or directions is a section header (`# Dough`). The importer keeps sections from JSON-LD `HowToSection`, WP Recipe Maker, Tasty Recipes and Mediavine Create, and from generic blog headings. It falls back to microdata when a page has no JSON-LD.
+- **Plain backups**: a folder of schema.org JSON-LD recipes plus photos (e.g. `Download/Broccoli`, ready for Syncthing). Only changed recipes are written, backups run automatically after edits, and a zip export is available. Restoring merges by recipe ID instead of duplicating. Old `.broccoli-archive` and `.broccoli` files can still be restored.
+
+Installs alongside the original app (`com.flauschcode.broccoli.m3e`). To move your data, back up in the original app and restore the `.broccoli-archive` here.
+
+---
+
 # Broccoli
 
 ![Android CI](https://github.com/flauschtrud/broccoli/actions/workflows/build.yml/badge.svg)

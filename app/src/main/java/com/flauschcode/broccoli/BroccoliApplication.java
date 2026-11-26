@@ -1,37 +1,18 @@
 package com.flauschcode.broccoli;
 
-import static com.flauschcode.broccoli.settings.SettingsFragment.THEME_KEY;
-
 import android.app.Application;
-import android.content.Context;
-import android.content.res.Configuration;
 import android.os.StrictMode;
 
 import androidx.appcompat.app.AppCompatDelegate;
-import androidx.databinding.DataBindingUtil;
 import androidx.preference.PreferenceManager;
 
 import com.flauschcode.broccoli.di.ApplicationComponent;
-import com.flauschcode.broccoli.di.BindingComponent;
 import com.flauschcode.broccoli.di.DaggerApplicationComponent;
-import com.flauschcode.broccoli.di.DaggerBindingComponent;
 import com.flauschcode.broccoli.di.DatabaseModule;
 
-import javax.inject.Inject;
+public class BroccoliApplication extends Application {
 
-import dagger.android.AndroidInjector;
-import dagger.android.DispatchingAndroidInjector;
-import dagger.android.HasAndroidInjector;
-
-public class BroccoliApplication extends Application implements HasAndroidInjector {
-
-    @Inject
-    DispatchingAndroidInjector<Object> dispatchingAndroidInjector;
-
-    @Override
-    public AndroidInjector<Object> androidInjector() {
-        return dispatchingAndroidInjector;
-    }
+    public static final String THEME_KEY = "theme";
 
     private ApplicationComponent component;
 
@@ -43,40 +24,28 @@ public class BroccoliApplication extends Application implements HasAndroidInject
     public void onCreate() {
         super.onCreate();
 
-        if(BuildConfig.DEBUG) {
+        if (BuildConfig.DEBUG) {
             StrictMode.enableDefaults();
             StrictMode.allowThreadDiskReads();
             StrictMode.allowThreadDiskWrites();
         }
 
-        ApplicationComponent applicationComponent = DaggerApplicationComponent.builder()
+        component = DaggerApplicationComponent.builder()
                 .application(this)
                 .database(new DatabaseModule(this))
                 .build();
-        applicationComponent.inject(this);
-        component = applicationComponent;
         component.backupScheduler().install();
 
-        BindingComponent bindingComponent = DaggerBindingComponent.builder()
-                .applicationComponent(applicationComponent)
-                .build();
-        bindingComponent.inject(this);
-        DataBindingUtil.setDefaultComponent(bindingComponent);
-
+        // Only the open source licence screen still uses AppCompat; keep it in the chosen theme.
         String theme = PreferenceManager.getDefaultSharedPreferences(this)
                 .getString(THEME_KEY, getString(R.string.MODE_NIGHT_FOLLOW_SYSTEM));
         if (getString(R.string.MODE_NIGHT_NO).equals(theme)) {
             AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO);
         } else if (getString(R.string.MODE_NIGHT_YES).equals(theme)) {
             AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES);
-        } else if (getString(R.string.MODE_NIGHT_FOLLOW_SYSTEM).equals(theme)) {
+        } else {
             AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM);
         }
-
-    }
-
-    public static boolean isDarkMode(Context context) {
-        return (context.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
     }
 
 }

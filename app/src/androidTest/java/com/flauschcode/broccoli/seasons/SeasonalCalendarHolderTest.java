@@ -1,7 +1,6 @@
 package com.flauschcode.broccoli.seasons;
 
 import androidx.preference.PreferenceManager;
-import androidx.test.espresso.accessibility.AccessibilityChecks;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.FlakyTest;
 
@@ -33,7 +32,6 @@ public class SeasonalCalendarHolderTest {
 
     @Before
     public void setUp() {
-        AccessibilityChecks.enable();
         holder = new SeasonalCalendarHolder(getApplication());
     }
 

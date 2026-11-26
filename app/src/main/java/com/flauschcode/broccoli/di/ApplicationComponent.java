@@ -14,7 +14,6 @@ import com.flauschcode.broccoli.seasons.SeasonalCalendarHolder;
 
 import android.app.Application;
 
-import com.flauschcode.broccoli.BroccoliApplication;
 import com.flauschcode.broccoli.recipe.RecipeModule;
 import com.flauschcode.broccoli.seasons.SeasonsModule;
 
@@ -22,14 +21,9 @@ import javax.inject.Singleton;
 
 import dagger.BindsInstance;
 import dagger.Component;
-import dagger.android.support.AndroidSupportInjectionModule;
 
 @Singleton
 @Component(modules = {
-        ViewModelModule.class,
-        ActivityModule.class,
-        FragmentModule.class,
-        AndroidSupportInjectionModule.class,
         DatabaseModule.class,
         RecipeModule.class,
         SeasonsModule.class,
@@ -49,8 +43,6 @@ public interface ApplicationComponent {
         ApplicationComponent build();
     }
 
-    void inject(BroccoliApplication application);
-
     // Provision methods for the Compose UI and workers, which do not use member injection.
     Application application();
     RecipeRepository recipeRepository();
@@ -63,4 +55,5 @@ public interface ApplicationComponent {
     BackupManager backupManager();
     BackupScheduler backupScheduler();
     BackupPreferences backupPreferences();
+    com.flauschcode.broccoli.support.RatingService ratingService();
 }

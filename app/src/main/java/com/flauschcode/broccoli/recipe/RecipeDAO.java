@@ -75,4 +75,8 @@ public interface RecipeDAO {
     @Transaction
     LiveData<Recipe> observe(long recipeId);
 
+    @Query("SELECT * FROM recipes WHERE recipeId = :recipeId LIMIT 1")
+    @Transaction
+    Recipe findById(long recipeId);
+
 }

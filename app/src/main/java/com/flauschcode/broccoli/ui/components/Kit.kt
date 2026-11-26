@@ -1,0 +1,154 @@
+package com.flauschcode.broccoli.ui.components
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialShapes
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.material3.toShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.graphics.shapes.RoundedPolygon
+import com.flauschcode.broccoli.R
+import com.flauschcode.broccoli.ui.theme.SegGap
+import com.flauschcode.broccoli.ui.theme.segShape
+
+/** The search field: a filled pill with no underline. */
+@Composable
+fun SearchPill(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
+    val container = MaterialTheme.colorScheme.surfaceContainerHigh
+    TextField(
+        value = value, onValueChange = onValueChange, singleLine = true,
+        placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+        trailingIcon = if (value.isNotEmpty()) ({
+            IconButton(shapes = IconButtonDefaults.shapes(), onClick = { onValueChange("") }) {
+                Icon(Icons.Default.Close, contentDescription = stringResource(R.string.clear))
+            }
+        }) else null,
+        shape = CircleShape,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = container, unfocusedContainerColor = container,
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+        ),
+        modifier = modifier,
+    )
+}
+
+/** One row of a segmented list: row [index] of [count], large outer corners, small inner ones, 2dp apart. */
+@Composable
+fun SegItem(
+    index: Int, count: Int, headline: String, modifier: Modifier = Modifier, supporting: String? = null,
+    leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null,
+    container: Color = MaterialTheme.colorScheme.surfaceContainer,
+) {
+    ListItem(
+        headlineContent = { Text(headline) },
+        supportingContent = supporting?.let { { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
+        leadingContent = leading, trailingContent = trailing,
+        colors = ListItemDefaults.colors(containerColor = container),
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = SegGap)
+            .clip(segShape(index, count))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    )
+}
+
+/** A segmented block of arbitrary rows. */
+@Composable
+fun SegBlock(index: Int, count: Int, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.surfaceContainer, content: @Composable () -> Unit) {
+    Surface(color = color, shape = segShape(index, count), modifier = modifier.fillMaxWidth().padding(bottom = SegGap)) { content() }
+}
+
+/** A list section title in the primary colour. */
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp).semantics { heading() },
+    )
+}
+
+/** What a list shows when it is empty: an expressive shape that springs in, a title, a line and an optional action. */
+@Composable
+fun EmptyState(
+    icon: ImageVector, title: String, body: String, modifier: Modifier = Modifier,
+    shape: RoundedPolygon = MaterialShapes.Cookie9Sided, action: (@Composable () -> Unit)? = null,
+) {
+    val grow = remember { Animatable(0.6f) }
+    val spec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
+    LaunchedEffect(Unit) { grow.animateTo(1f, spec) }
+    Column(
+        modifier.fillMaxWidth().padding(top = 40.dp, bottom = 24.dp, start = 24.dp, end = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            Modifier
+                .size(112.dp)
+                .graphicsLayer { scaleX = grow.value; scaleY = grow.value; rotationZ = (1f - grow.value) * -60f }
+                .clip(shape.toShape())
+                .background(MaterialTheme.colorScheme.primaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(48.dp))
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmallEmphasized, textAlign = TextAlign.Center)
+        Text(body, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+        if (action != null) action()
+    }
+}
+
+/** A small number in an expressive shape, for step numbers. */
+@Composable
+fun ShapeBadge(text: String, shape: RoundedPolygon, modifier: Modifier = Modifier, container: Color = MaterialTheme.colorScheme.primaryContainer, content: Color = MaterialTheme.colorScheme.onPrimaryContainer) {
+    Box(modifier.size(36.dp).clip(shape.toShape()).background(container), contentAlignment = Alignment.Center) {
+        Text(text, style = MaterialTheme.typography.labelLargeEmphasized, color = content)
+    }
+}
+
+@Composable
+fun InfoRow(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.size(8.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}

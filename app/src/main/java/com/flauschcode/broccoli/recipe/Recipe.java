@@ -1,7 +1,5 @@
 package com.flauschcode.broccoli.recipe;
 
-import androidx.databinding.BaseObservable;
-import androidx.databinding.Bindable;
 import androidx.room.Embedded;
 import androidx.room.Ignore;
 import androidx.room.Junction;
@@ -9,7 +7,6 @@ import androidx.room.Relation;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.flauschcode.broccoli.BR;
 import com.flauschcode.broccoli.category.Category;
 
 import java.io.Serializable;
@@ -18,7 +15,7 @@ import java.util.List;
 import java.util.Objects;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
-public class Recipe extends BaseObservable implements Serializable {
+public class Recipe implements Serializable {
 
     @Embedded
     private CoreRecipe coreRecipe = new CoreRecipe();
@@ -49,7 +46,6 @@ public class Recipe extends BaseObservable implements Serializable {
         this.coreRecipe = coreRecipe;
     }
 
-    @Bindable
     public List<Category> getCategories() {
         return categories;
     }
@@ -60,12 +56,10 @@ public class Recipe extends BaseObservable implements Serializable {
 
     public void addCategory(Category category) {
         this.categories.add(category);
-        notifyPropertyChanged(BR.categories);
     }
 
     public void removeCategory(Category category) {
         this.categories.remove(category);
-        notifyPropertyChanged(BR.categories);
     }
 
     @JsonIgnore
@@ -85,14 +79,12 @@ public class Recipe extends BaseObservable implements Serializable {
         this.coreRecipe.setTitle(title);
     }
 
-    @Bindable
     public String getImageName() {
         return coreRecipe.getImageName();
     }
 
     public void setImageName(String imageName) {
         this.coreRecipe.setImageName(imageName);
-        notifyPropertyChanged(com.flauschcode.broccoli.BR.imageName);
     }
 
     public String getDescription() {
