@@ -1,5 +1,6 @@
 package com.flauschcode.broccoli.backup.v2
 
+import com.flauschcode.broccoli.recipe.sections.LegacySectionDetector
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.DeserializationFeature
 import com.fasterxml.jackson.databind.ObjectMapper
@@ -62,6 +63,8 @@ class LegacyReader(private val dir: File) {
         recipe.categories = ArrayList()
         recipe.imageName = ""
         recipe.recipeId = 0
+        recipe.ingredients = LegacySectionDetector.ingredients(recipe.ingredients)
+        recipe.directions = LegacySectionDetector.directions(recipe.directions)
         return BackupItem(recipe, names, image?.let { if (prefix.isEmpty()) it.name else "$prefix/${it.name}" }, hasIdentity = false)
     }
 }
