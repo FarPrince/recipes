@@ -3,7 +3,6 @@ import com.android.tools.profgen.ArtProfileSerializer
 import com.android.tools.profgen.DexFile
 
 apply plugin: 'com.android.application'
-apply plugin: 'com.mikepenz.aboutlibraries.plugin'
 apply plugin: 'org.jetbrains.kotlin.android'
 apply plugin: 'org.jetbrains.kotlin.plugin.compose'
 apply plugin: 'org.jetbrains.kotlin.plugin.serialization'
@@ -29,17 +28,6 @@ android {
     bundle {
         language {
             enableSplit = false
-        }
-    }
-    flavorDimensions += "appstore"
-    productFlavors {
-        play {
-            dimension "appstore"
-            resValue 'string', 'store_url', 'https://play.google.com/store/apps/details?id=com.flauschcode.broccoli'
-        }
-        fdroid {
-            dimension "appstore"
-            resValue 'string', 'store_url', 'https://f-droid.org/packages/com.flauschcode.broccoli'
         }
     }
     androidResources {
@@ -94,11 +82,6 @@ kotlin {
     }
 }
 
-aboutLibraries {
-    // Remove the "generated" timestamp to allow for reproducible builds
-    excludeFields = ["generated"]
-}
-
 dependencies {
     implementation fileTree(dir: 'libs', include: ['*.jar'])
 
@@ -118,7 +101,6 @@ dependencies {
     def preference_version = "1.2.1"
     implementation "androidx.preference:preference:$preference_version"
 
-    playImplementation 'com.google.android.play:review:2.0.2'
 
     def dagger_version = "2.45"
     implementation group: 'com.google.dagger', name: 'dagger', version: "$dagger_version"
@@ -127,7 +109,6 @@ dependencies {
 
     implementation 'org.jsoup:jsoup:1.22.1'
 
-    implementation "com.mikepenz:aboutlibraries:11.2.1"
 
     def jackson_version = "2.15.4"
     implementation "com.fasterxml.jackson.core:jackson-core:$jackson_version"

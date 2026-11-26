@@ -37,10 +37,6 @@
     <string name="pure_black_summary">Black background in the dark theme</string>
     <string name="data">Data</string>
     <string name="backup_settings_summary">Back up to a folder (e.g. for Syncthing), export or restore</string>
-    <string name="about_fork">Broccoli M3E is a fork of Broccoli by flauschtrud with a Material 3 Expressive interface, recipe sections and folder backups. Licensed under the GPL-3.0.</string>
-    <string name="source_code_fork">Source code (this fork)</string>
-    <string name="source_code_upstream">Original Broccoli</string>
-    <string name="link_to_fork" translatable="false">https://github.com/FarPrince/broccoli</string>
     <string name="backup_folder">Backup folder</string>
     <string name="backup_folder_explainer">Pick a folder and Broccoli keeps a copy of all recipes there, one JSON file and photo per recipe. Create a folder such as Download/Broccoli and share it with Syncthing to keep your recipes synced.</string>
     <string name="backup_folder_chosen">Backing up to “%1$s”. Only changed recipes are written, so sync tools copy little.</string>

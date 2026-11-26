@@ -1,6 +1,5 @@
 package com.flauschcode.broccoli.ui.editor
 
-import android.app.Activity
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -116,7 +115,6 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
                             if (vm.title.isBlank()) { Toast.makeText(context, R.string.title_should_not_be_empty_message, Toast.LENGTH_SHORT).show(); return@Button }
                             vm.save { id, wasNew ->
                                 Toast.makeText(context, R.string.recipe_saved_message, Toast.LENGTH_SHORT).show()
-                                if (wasNew && id % 5 == 0L) (context as? Activity)?.let { context.graph.ratingService().showRatingDialog(it) }
                                 saved(id)
                             }
                         },

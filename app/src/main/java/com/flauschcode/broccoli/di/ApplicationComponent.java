@@ -27,7 +27,6 @@ import dagger.Component;
         DatabaseModule.class,
         RecipeModule.class,
         SeasonsModule.class,
-        SupportModule.class,
         BackupModule.class
 })
 public interface ApplicationComponent {
@@ -55,5 +54,4 @@ public interface ApplicationComponent {
     BackupManager backupManager();
     BackupScheduler backupScheduler();
     BackupPreferences backupPreferences();
-    com.flauschcode.broccoli.support.RatingService ratingService();
 }

@@ -43,10 +43,8 @@ import com.flauschcode.broccoli.ui.editor.EditorScreen
 import com.flauschcode.broccoli.ui.recipes.RecipesScreen
 import com.flauschcode.broccoli.ui.recipes.RecipesViewModel
 import com.flauschcode.broccoli.ui.seasons.SeasonsScreen
-import com.flauschcode.broccoli.ui.settings.AboutScreen
 import com.flauschcode.broccoli.ui.settings.BackupScreen
 import com.flauschcode.broccoli.ui.settings.SettingsScreen
-import com.flauschcode.broccoli.ui.settings.SupportScreen
 import com.flauschcode.broccoli.ui.theme.BroccoliTheme
 
 class MainActivity : ComponentActivity() {
@@ -163,13 +161,9 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                 SettingsScreen(
                     back = { nav.popBackStack() },
                     backup = { nav.navigate(BackupRoute) },
-                    about = { nav.navigate(AboutRoute) },
-                    support = { nav.navigate(SupportRoute) },
                 )
             }
             composable<BackupRoute> { BackupScreen(back = { nav.popBackStack() }) }
-            composable<AboutRoute> { AboutScreen(back = { nav.popBackStack() }) }
-            composable<SupportRoute> { SupportScreen(back = { nav.popBackStack() }) }
         }
     }
 }

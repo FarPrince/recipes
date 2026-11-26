@@ -15,5 +15,3 @@ import kotlinx.serialization.Serializable
 @Serializable data class CookingRoute(val id: Long)
 @Serializable object SettingsRoute
 @Serializable object BackupRoute
-@Serializable object AboutRoute
-@Serializable object SupportRoute

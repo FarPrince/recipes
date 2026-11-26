@@ -92,9 +92,7 @@ public class ShareableRecipeBuilder {
             stringBuilder.append(getNotesString()).append(":\n").append(recipe.getNotes()).append("\n\n");
         }
 
-        stringBuilder.append(getSharedWithString());
-
-        return stringBuilder.toString();
+        return stringBuilder.toString().stripTrailing();
     }
 
     private String getServingsString() {
@@ -125,8 +123,5 @@ public class ShareableRecipeBuilder {
         return application.getString(R.string.notes);
     }
 
-    private String getSharedWithString() {
-        return application.getString(R.string.shared_with, application.getString(R.string.store_url));
-    }
 
 }

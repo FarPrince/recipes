@@ -55,9 +55,7 @@ public class ShareableRecipeBuilderTest {
             400kcal pro Portion
             
             Notes:
-            Ein paar Anmerkungen zum Lauchkuchen.
-            
-            Shared with BROCCOLI_URL""";
+            Ein paar Anmerkungen zum Lauchkuchen.""";
 
     private static final String PLAIN_TEXT_RECIPE_MINIMAL = """
             LAUCHKUCHEN
@@ -68,9 +66,7 @@ public class ShareableRecipeBuilderTest {
             
             Directions:
             1. Erst dies.
-            2. Dann das.
-            
-            Shared with BROCCOLI_URL""";
+            2. Dann das.""";
 
     @Before
     public void setUp() {
@@ -81,8 +77,6 @@ public class ShareableRecipeBuilderTest {
         when(application.getString(R.string.directions)).thenReturn("Directions");
         when(application.getString(R.string.nutritional_values)).thenReturn("Nutritional values");
         when(application.getString(R.string.notes)).thenReturn("Notes");
-        when(application.getString(R.string.store_url)).thenReturn("BROCCOLI_URL");
-        when(application.getString(R.string.shared_with,  "BROCCOLI_URL")).thenReturn("Shared with BROCCOLI_URL");
     }
 
     @Test

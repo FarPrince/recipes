@@ -51,7 +51,6 @@ import com.flauschcode.broccoli.ui.components.SegItem
 import com.flauschcode.broccoli.ui.graph
 import com.flauschcode.broccoli.ui.theme.ThemeMode
 import com.flauschcode.broccoli.ui.theme.ThemePrefs
-import com.mikepenz.aboutlibraries.LibsBuilder
 
 @Composable
 private fun SettingsScaffold(title: String, back: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
@@ -71,7 +70,7 @@ private fun SettingsScaffold(title: String, back: () -> Unit, content: androidx.
 }
 
 @Composable
-fun SettingsScreen(back: () -> Unit, backup: () -> Unit, about: () -> Unit, support: () -> Unit) {
+fun SettingsScreen(back: () -> Unit, backup: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { PreferenceManager.getDefaultSharedPreferences(context) }
     val categories = context.graph.categoryRepository()
@@ -125,9 +124,6 @@ fun SettingsScreen(back: () -> Unit, backup: () -> Unit, about: () -> Unit, supp
         item { SectionTitle(stringResource(R.string.data)) }
         item { SegItem(0, 1, stringResource(R.string.backup_and_restore), supporting = stringResource(R.string.backup_settings_summary), leading = { Icon(Icons.Outlined.Backup, null) }, onClick = backup) }
 
-        item { SectionTitle(stringResource(R.string.about_the_app)) }
-        item { SegItem(0, 2, stringResource(R.string.about_the_app), supporting = BuildConfig.VERSION_NAME, leading = { Icon(Icons.Outlined.Info, null) }, onClick = about) }
-        item { SegItem(1, 2, stringResource(R.string.support_the_app), leading = { Icon(Icons.Outlined.Favorite, null) }, onClick = support) }
     }
 
     when (dialog) {
@@ -166,32 +162,5 @@ fun SettingsScreen(back: () -> Unit, backup: () -> Unit, about: () -> Unit, supp
             },
             onDismiss = { dialog = null },
         )
-    }
-}
-
-@Composable
-fun AboutScreen(back: () -> Unit) {
-    val context = LocalContext.current
-    fun open(url: String) = context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-    SettingsScaffold(stringResource(R.string.about_the_app), back) {
-        item {
-            Column(Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
-                Text(stringResource(R.string.about_fork))
-            }
-        }
-        item { SectionTitle(stringResource(R.string.help)) }
-        item { SegItem(0, 3, stringResource(R.string.version), supporting = BuildConfig.VERSION_NAME, leading = { Icon(Icons.Outlined.Info, null) }) }
-        item { SegItem(1, 3, stringResource(R.string.source_code_fork), supporting = stringResource(R.string.link_to_fork), leading = { Icon(Icons.Outlined.Code, null) }, trailing = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) }, onClick = { open(context.getString(R.string.link_to_fork)) }) }
-        item { SegItem(2, 3, stringResource(R.string.source_code_upstream), supporting = stringResource(R.string.link_to_github), leading = { Icon(Icons.Outlined.Code, null) }, trailing = { Icon(Icons.AutoMirrored.Outlined.OpenInNew, null) }, onClick = { open(context.getString(R.string.link_to_github)) }) }
-        item { SectionTitle(stringResource(R.string.legal_policies)) }
-        item { SegItem(0, 2, stringResource(R.string.open_source_licenses), supporting = stringResource(R.string.open_source_licenses_text), leading = { Icon(Icons.Outlined.Gavel, null) }, onClick = { LibsBuilder().withActivityTitle(context.getString(R.string.open_source_licenses)).start(context) }) }
-        item { SegItem(1, 2, stringResource(R.string.privacy_policy), supporting = stringResource(R.string.privacy_policy_summary), leading = { Icon(Icons.Outlined.PrivacyTip, null) }, onClick = { open(context.getString(R.string.privacy_policy_url)) }) }
-    }
-}
-
-@Composable
-fun SupportScreen(back: () -> Unit) {
-    SettingsScaffold(stringResource(R.string.support_the_app), back) {
-        item { com.flauschcode.broccoli.support.SupportContent() }
     }
 }
