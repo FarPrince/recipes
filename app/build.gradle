@@ -6,17 +6,19 @@ apply plugin: 'com.android.application'
 apply plugin: "androidx.navigation.safeargs"
 apply plugin: 'com.mikepenz.aboutlibraries.plugin'
 apply plugin: 'org.jetbrains.kotlin.android'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+apply plugin: 'org.jetbrains.kotlin.plugin.serialization'
 apply plugin: 'androidx.room'
 
 android {
     compileSdk 37
     defaultConfig {
         testInstrumentationRunnerArguments notAnnotation: 'androidx.test.filters.FlakyTest'
-        applicationId "com.flauschcode.broccoli"
+        applicationId "com.flauschcode.broccoli.m3e"
         minSdkVersion 26
         targetSdk 37
         versionCode 1040700 // versionMajor * 1000000 + versionMinor * 10000 + versionPatch * 100 + versionBuild
-        versionName "1.4.7"
+        versionName "1.4.7-m3e"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {
@@ -47,6 +49,7 @@ android {
     buildFeatures {
         dataBinding = true
         buildConfig = true
+        compose = true
     }
     applicationVariants.configureEach { variant ->
         variant.resValue "string", "versionName", variant.versionName
@@ -79,6 +82,15 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
+    testOptions.unitTests.returnDefaultValues = true
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        optIn.add("androidx.compose.material3.ExperimentalMaterial3Api")
+        optIn.add("androidx.compose.material3.ExperimentalMaterial3ExpressiveApi")
+    }
 }
 
 aboutLibraries {
@@ -93,7 +105,7 @@ dependencies {
     implementation 'androidx.legacy:legacy-support-v4:1.0.0'
     implementation 'androidx.core:core-ktx:1.16.0'
     implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.9.0'
-    runtimeOnly group: 'com.google.android.material', name: 'material', version: '1.12.0'
+    implementation 'com.google.android.material:material:1.12.0'
     implementation 'androidx.constraintlayout:constraintlayout:2.2.1'
 
     implementation "androidx.navigation:navigation-fragment:$nav_version"
@@ -139,7 +151,7 @@ dependencies {
 
     implementation group: 'commons-io', name: 'commons-io', version: '2.13.0'
 
-    def mockito_version = "5.7.0"
+    def mockito_version = "5.24.0"
     testImplementation 'junit:junit:4.13.2'
     testImplementation "org.mockito:mockito-core:$mockito_version"
     testImplementation 'org.hamcrest:hamcrest:2.2'
@@ -161,6 +173,31 @@ dependencies {
     androidTestImplementation "com.google.dagger:dagger:$dagger_version"
     androidTestAnnotationProcessor "com.google.dagger:dagger-compiler:$dagger_version"
     implementation 'com.github.Gkemon:Android-XML-to-PDF-Generator:2.6.8'
+
+    // Compose + Material 3 Expressive
+    def compose_bom = platform('androidx.compose:compose-bom:2026.09.00')
+    implementation compose_bom
+    androidTestImplementation compose_bom
+    implementation 'androidx.compose.material3:material3:1.5.0'
+    implementation 'androidx.compose.material3:material3-adaptive-navigation-suite'
+    implementation 'androidx.compose.material:material-icons-extended:1.7.8'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    debugImplementation 'androidx.compose.ui:ui-tooling'
+    implementation 'androidx.compose.runtime:runtime-livedata'
+    implementation 'androidx.activity:activity-compose:1.13.0'
+    implementation 'androidx.navigation:navigation-compose:2.10.2'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.9.0'
+    implementation 'androidx.graphics:graphics-shapes:1.1.0'
+    implementation 'io.coil-kt.coil3:coil-compose:3.6.3'
+    implementation 'androidx.work:work-runtime-ktx:2.12.0'
+    implementation 'androidx.documentfile:documentfile:1.1.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
+    testImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0'
+    androidTestImplementation 'androidx.compose.ui:ui-test-junit4'
+    debugImplementation 'androidx.compose.ui:ui-test-manifest'
+    androidTestImplementation "androidx.room:room-testing:$room_version"
 }
 
 // see https://gitlab.com/fdroid/wiki/-/wikis/HOWTO:-diff-&-fix-APKs-for-Reproducible-Builds#differing-assetsdexoptbaselineprofm-easy-to-fix
