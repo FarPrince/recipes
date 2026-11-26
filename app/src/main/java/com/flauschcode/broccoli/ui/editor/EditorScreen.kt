@@ -1,7 +1,16 @@
 package com.flauschcode.broccoli.ui.editor
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.text.input.ImeAction
+import com.flauschcode.broccoli.ui.components.DismissButton
+import com.flauschcode.broccoli.ui.components.ConfirmButton
+import com.flauschcode.broccoli.ui.components.KitMenuItem
+import com.flauschcode.broccoli.ui.components.KitMenu
+import com.flauschcode.broccoli.ui.components.LocalMessages
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -32,6 +41,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.outlined.AddAPhoto
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -89,7 +99,9 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
     var pendingCamera by rememberSaveable { mutableStateOf<String?>(null) }
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()
 
-    vm.message?.let { msg -> LaunchedEffect(msg) { Toast.makeText(context, msg, Toast.LENGTH_LONG).show(); vm.message = null } }
+    val messages = LocalMessages.current
+    var titleError by rememberSaveable { mutableStateOf(false) }
+    vm.message?.let { msg -> LaunchedEffect(msg) { messages.show(context.getString(msg)); vm.message = null } }
 
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
         val name = pendingCamera
@@ -106,28 +118,33 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(if (route.id != 0L) R.string.edit_recipe else R.string.new_recipe)) },
-                navigationIcon = { IconButton(onClick = ::tryClose) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } },
-                actions = {
+                navigationIcon = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = ::tryClose) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } },
+                scrollBehavior = scroll,
+            )
+        },
+        bottomBar = {
+            // Save stays in reach, pinned just above the keyboard.
+            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Button(
                         enabled = !vm.loading,
                         shapes = ButtonDefaults.shapes(),
                         onClick = {
-                            if (vm.title.isBlank()) { Toast.makeText(context, R.string.title_should_not_be_empty_message, Toast.LENGTH_SHORT).show(); return@Button }
-                            vm.save { id, wasNew ->
-                                Toast.makeText(context, R.string.recipe_saved_message, Toast.LENGTH_SHORT).show()
+                            if (vm.title.isBlank()) { titleError = true; return@Button }
+                            vm.save { id, _ ->
+                                messages.show(context.getString(R.string.recipe_saved_message))
                                 saved(id)
                             }
                         },
-                        modifier = Modifier.padding(end = 8.dp),
+                        modifier = Modifier.fillMaxWidth().height(56.dp),
                     ) { Text(stringResource(R.string.save_action)) }
-                },
-                scrollBehavior = scroll,
-            )
+                }
+            }
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp).padding(bottom = 48.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
             ) {
                 Box(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 640.dp)) {
                     Box(
@@ -144,30 +161,36 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
                             modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).size(28.dp),
                         )
                     }
-                    DropdownMenu(expanded = photoMenu, onDismissRequest = { photoMenu = false }, shape = RoundedCornerShape(Corner.lg)) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.take_photo)) }, leadingIcon = { Icon(Icons.Filled.CameraAlt, null) }, onClick = {
+                    KitMenu(expanded = photoMenu, onDismiss = { photoMenu = false }) {
+                        KitMenuItem(stringResource(R.string.take_photo), icon = Icons.Filled.CameraAlt, onClick = {
                             photoMenu = false
                             try {
                                 val (uri, name) = vm.cameraTarget(); pendingCamera = name; camera.launch(uri)
-                            } catch (e: Exception) { Toast.makeText(context, R.string.image_could_not_be_created_message, Toast.LENGTH_SHORT).show() }
+                            } catch (e: Exception) { messages.show(context.getString(R.string.image_could_not_be_created_message)) }
                         })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.pick_photo)) }, leadingIcon = { Icon(Icons.Filled.PhotoLibrary, null) }, onClick = {
+                        KitMenuItem(stringResource(R.string.pick_photo), icon = Icons.Filled.PhotoLibrary, onClick = {
                             photoMenu = false; picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         })
-                        if (vm.imageName.isNotEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.remove_photo)) }, leadingIcon = { Icon(Icons.Filled.Delete, null) }, onClick = {
+                        if (vm.imageName.isNotEmpty()) KitMenuItem(stringResource(R.string.remove_photo), icon = Icons.Filled.Delete, destructive = true, onClick = {
                             photoMenu = false; vm.removePhoto()
                         })
                     }
                 }
 
                 Spacer(Modifier.size(16.dp))
-                Field(vm.title, { vm.title = it }, R.string.title, singleLine = true)
+                OutlinedTextField(
+                    value = vm.title, onValueChange = { vm.title = it; if (it.isNotBlank()) titleError = false },
+                    label = { Text(stringResource(R.string.title)) }, singleLine = true, isError = titleError,
+                    supportingText = if (titleError) ({ Text(stringResource(R.string.title_should_not_be_empty_message)) }) else null,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+                    shape = FieldShape, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                )
                 Field(vm.description, { vm.description = it }, R.string.description)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Field(vm.servings, { vm.servings = it }, R.string.servings, Modifier.weight(1f), singleLine = true)
                     Field(vm.time, { vm.time = it }, R.string.preparation_time, Modifier.weight(1f), singleLine = true)
                 }
-                Field(vm.source, { vm.source = it }, R.string.source, singleLine = true)
+                Field(vm.source, { vm.source = it }, R.string.source, singleLine = true, imeAction = ImeAction.Done)
 
                 SectionTitle(stringResource(R.string.categories))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -206,8 +229,8 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
     if (discard) AlertDialog(
         onDismissRequest = { discard = false },
         title = { Text(stringResource(R.string.discard_changes_question)) },
-        confirmButton = { TextButton(onClick = { discard = false; close() }) { Text(stringResource(R.string.discard_action)) } },
-        dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(android.R.string.cancel)) } },
+        confirmButton = { ConfirmButton(stringResource(R.string.discard_action), onClick = { discard = false; close() }, destructive = true) },
+        dismissButton = { DismissButton({ discard = false }) },
     )
 
     if (newCategory) CategoryNameDialog(
@@ -217,10 +240,11 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
 }
 
 @Composable
-private fun Field(value: String, onChange: (String) -> Unit, label: Int, modifier: Modifier = Modifier, singleLine: Boolean = false) {
+private fun Field(value: String, onChange: (String) -> Unit, label: Int, modifier: Modifier = Modifier, singleLine: Boolean = false, imeAction: ImeAction = ImeAction.Next) {
+    // Single-line fields move on with Next (the last one says Done); multi-line ones keep Enter for new lines.
     OutlinedTextField(
         value = value, onValueChange = onChange, label = { Text(stringResource(label)) }, singleLine = singleLine,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (singleLine) imeAction else ImeAction.Default),
         shape = FieldShape, modifier = modifier.fillMaxWidth().padding(bottom = 8.dp),
     )
 }
@@ -234,12 +258,13 @@ fun CategoryNameDialog(title: String, initial: String, onDismiss: () -> Unit, on
         text = {
             OutlinedTextField(
                 value = name, onValueChange = { name = it }, singleLine = true, label = { Text(stringResource(R.string.category_name)) },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), shape = FieldShape,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { if (name.isNotBlank()) onConfirm(name.trim()) }), shape = FieldShape,
             )
         },
-        confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { onConfirm(name.trim()) }) { Text(stringResource(R.string.save_action)) } },
+        confirmButton = { ConfirmButton(stringResource(R.string.save_action), onClick = { onConfirm(name.trim()) }, enabled = name.isNotBlank()) },
         dismissButton = {
-            Row { extra?.invoke(); TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } }
+            Row { extra?.invoke(); DismissButton(onDismiss) }
         },
     )
 }

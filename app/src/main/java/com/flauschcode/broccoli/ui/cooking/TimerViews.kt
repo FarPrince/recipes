@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Timer
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.CircularWavyProgressIndicator
@@ -135,9 +136,9 @@ private fun TimerCard(timer: CookingTimer, now: Long, modifier: Modifier = Modif
                 )
                 if (ringing) Text(timer.label, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = { CookingTimers.addMinute(context, timer.id) }) { Text(stringResource(R.string.timer_add_minute)) }
+                    TextButton(shapes = ButtonDefaults.shapes(), onClick = { CookingTimers.addMinute(context, timer.id) }) { Text(stringResource(R.string.timer_add_minute)) }
                     if (!ringing && !timer.running && timer.remainingMs != timer.totalMs) {
-                        IconButton(onClick = { CookingTimers.reset(context, timer.id) }) { Icon(Icons.Filled.Replay, stringResource(R.string.timer_reset)) }
+                        IconButton(shapes = IconButtonDefaults.shapes(), onClick = { CookingTimers.reset(context, timer.id) }) { Icon(Icons.Filled.Replay, stringResource(R.string.timer_reset)) }
                     }
                 }
             }
@@ -155,7 +156,7 @@ private fun TimerCard(timer: CookingTimer, now: Long, modifier: Modifier = Modif
                         stringResource(if (timer.running) R.string.timer_pause else R.string.timer_resume),
                     )
                 }
-                IconButton(onClick = { CookingTimers.stop(context, timer.id) }) { Icon(Icons.Filled.Close, stringResource(R.string.timer_stop)) }
+                IconButton(shapes = IconButtonDefaults.shapes(), onClick = { CookingTimers.stop(context, timer.id) }) { Icon(Icons.Filled.Close, stringResource(R.string.timer_stop)) }
             }
         }
     }

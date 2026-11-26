@@ -1,6 +1,20 @@
 package com.flauschcode.broccoli.ui.recipes
 
 import android.content.ClipboardManager
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
+import com.flauschcode.broccoli.ui.components.ConfirmButton
+import com.flauschcode.broccoli.ui.components.DismissButton
+import com.flauschcode.broccoli.ui.components.KitMenu
+import com.flauschcode.broccoli.ui.components.KitMenuItem
+import com.flauschcode.broccoli.ui.components.SlideButton
+import com.flauschcode.broccoli.ui.components.aboveKeyboard
+import com.flauschcode.broccoli.ui.components.sharedPhoto
+import kotlinx.coroutines.launch
 import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -93,17 +107,32 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
 
     BackHandler(fabOpen) { fabOpen = false }
 
+    val scrolledDown by remember { derivedStateOf { grid.firstVisibleItemIndex >= 4 } }
+    val filtered = filter.query.isNotBlank() || filter.category != vm.all
+    val scope = rememberCoroutineScope()
+
     Scaffold(
         topBar = {
-            Column {
-                TopLevelBar(onSettings = settings) {
+            TopLevelBar(onSettings = settings) {
+                Text(stringResource(R.string.recipes), style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.padding(start = 4.dp))
+            }
+        },
+        bottomBar = {
+            // Pinned to the bottom, on the page's own surface; the grid scrolls under it and it rides up with the keyboard.
+            Column(Modifier.background(MaterialTheme.colorScheme.surface).aboveKeyboard()) {
+                FilterRow(vm, filter, categories)
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SlideButton(filtered, Icons.Filled.Close, stringResource(R.string.clear_filters), onClick = vm::clear)
                     SearchPill(
                         value = filter.query, onValueChange = vm::setQuery,
-                        placeholder = stringResource(R.string.search_in, filter.category.name),
-                        modifier = Modifier.fillMaxWidth(),
+                        placeholder = stringResource(R.string.search_in, filter.category.name.trim()),
+                        modifier = Modifier.weight(1f),
+                    )
+                    SlideButton(
+                        scrolledDown, Icons.Filled.ArrowUpward, stringResource(R.string.scroll_to_top),
+                        onClick = { scope.launch { grid.animateScrollToItem(0) } }, fromStart = false,
                     )
                 }
-                FilterRow(vm, filter, categories)
             }
         },
         floatingActionButton = {
@@ -138,7 +167,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
         LazyVerticalStaggeredGrid(
             state = grid,
             columns = StaggeredGridCells.Adaptive(168.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 96.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalItemSpacing = 12.dp,
             modifier = Modifier.fillMaxSize(),
@@ -170,7 +199,7 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
     var menu by remember { mutableStateOf(false) }
     val selectedCategory = categories.firstOrNull { it == filter.category }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -194,11 +223,11 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
                 label = { Text(selectedCategory?.name?.trim() ?: stringResource(R.string.category), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) },
             )
-            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            KitMenu(expanded = menu, onDismiss = { menu = false }) {
                 categories.forEach { c ->
-                    DropdownMenuItem(text = { Text(c.name) }, onClick = { menu = false; vm.setCategory(c) })
+                    KitMenuItem(c.name.trim(), onClick = { menu = false; vm.setCategory(c) }, selected = c == selectedCategory, showTick = true)
                 }
-                if (categories.isEmpty()) DropdownMenuItem(text = { Text(stringResource(R.string.no_categories_message)) }, enabled = false, onClick = {})
+                if (categories.isEmpty()) KitMenuItem(stringResource(R.string.no_categories_message), onClick = {}, enabled = false)
             }
         }
         FilterChip(
@@ -212,20 +241,24 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
 /** A card that is only as tall as what it shows: the photo (if any), name, time, categories and description. */
 @Composable
 fun RecipeCard(recipe: Recipe, images: RecipeImageService, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val squash by animateFloatAsState(if (pressed) 0.97f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
     Card(
-        onClick = onClick, shape = CardShape, modifier = modifier,
+        onClick = onClick, shape = CardShape, interactionSource = interaction,
+        modifier = modifier.graphicsLayer { scaleX = squash; scaleY = squash },
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         val hasImage = recipe.imageName.isNotEmpty()
         if (hasImage) {
             Box {
-                RecipeImage(recipe.imageName, images, Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+                RecipeImage(recipe.imageName, images, Modifier.fillMaxWidth().aspectRatio(4f / 3f).sharedPhoto(recipe.recipeId))
                 if (recipe.isFavorite) FavoriteBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
             }
         }
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.Top) {
-                Text(recipe.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(recipe.title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (!hasImage && recipe.isFavorite) FavoriteBadge(Modifier.padding(start = 6.dp))
             }
             if (recipe.preparationTime.isNotBlank()) {
@@ -299,7 +332,7 @@ private fun ImportDialog(onDismiss: () -> Unit, onImport: (String) -> Unit) {
                 )
             }
         },
-        confirmButton = { TextButton(enabled = url.isNotBlank(), onClick = { onImport(url.trim()) }) { Text(stringResource(R.string.import_action)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        confirmButton = { ConfirmButton(stringResource(R.string.import_action), onClick = { onImport(url.trim()) }, enabled = url.isNotBlank()) },
+        dismissButton = { DismissButton(onDismiss) },
     )
 }

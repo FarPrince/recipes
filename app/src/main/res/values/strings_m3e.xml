@@ -73,4 +73,8 @@
     <string name="category">Category</string>
     <string name="per_serving">Per serving</string>
     <string name="all_servings">All %1$s servings</string>
+    <string name="clear_filters">Clear filters</string>
+    <string name="scroll_to_top">Back to top</string>
+    <string name="undo">Undo</string>
+    <string name="category_deleted">Category deleted</string>
 </resources>

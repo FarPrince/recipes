@@ -1,5 +1,8 @@
 package com.flauschcode.broccoli.ui.settings
 
+import com.flauschcode.broccoli.ui.components.DismissButton
+import com.flauschcode.broccoli.ui.components.ConfirmButton
+import com.flauschcode.broccoli.ui.components.SegSwitch
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -25,6 +28,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.UploadFile
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -137,7 +141,7 @@ fun BackupScreen(back: () -> Unit) {
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(stringResource(R.string.backup_and_restore)) },
-                navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+                navigationIcon = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 scrollBehavior = scroll,
             )
         },
@@ -169,10 +173,10 @@ fun BackupScreen(back: () -> Unit) {
             }
             item { SectionTitle(stringResource(R.string.backup)) }
             item {
-                SegItem(
+                SegSwitch(
                     0, 2, stringResource(R.string.auto_backup), supporting = stringResource(R.string.auto_backup_summary),
                     leading = { Icon(Icons.Outlined.Autorenew, null) },
-                    trailing = { Switch(checked = auto, enabled = folder != null, onCheckedChange = vm::setAuto) },
+                    checked = auto, enabled = folder != null, onCheckedChange = vm::setAuto,
                 )
             }
             item { SegItem(1, 2, stringResource(R.string.export_zip), supporting = stringResource(R.string.export_zip_summary), leading = { Icon(Icons.Outlined.Archive, null) }, onClick = { export.launch(vm.suggestedZipName()) }) }
@@ -205,8 +209,8 @@ fun BackupScreen(back: () -> Unit) {
             icon = { Icon(Icons.Outlined.Restore, null) },
             title = { Text(stringResource(R.string.restore_recipes)) },
             text = { Text(stringResource(R.string.restore_merge_explainer)) },
-            confirmButton = { TextButton(onClick = { confirmRestore = null; vm.restore(uri, isFolder) }) { Text(stringResource(R.string.restore)) } },
-            dismissButton = { TextButton(onClick = { confirmRestore = null }) { Text(stringResource(android.R.string.cancel)) } },
+            confirmButton = { ConfirmButton(stringResource(R.string.restore), onClick = { confirmRestore = null; vm.restore(uri, isFolder) }) },
+            dismissButton = { DismissButton({ confirmRestore = null }) },
         )
     }
 
@@ -224,7 +228,7 @@ fun BackupScreen(back: () -> Unit) {
                     },
                 )
             },
-            confirmButton = { TextButton(onClick = { vm.result = null }) { Text(stringResource(android.R.string.ok)) } },
+            confirmButton = { ConfirmButton(stringResource(android.R.string.ok), onClick = { vm.result = null }) },
         )
     }
 }

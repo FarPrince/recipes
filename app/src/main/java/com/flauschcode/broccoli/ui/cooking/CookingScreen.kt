@@ -1,5 +1,9 @@
 package com.flauschcode.broccoli.ui.cooking
 
+import androidx.compose.material.icons.automirrored.filled.Label
+import com.flauschcode.broccoli.ui.components.DismissButton
+import com.flauschcode.broccoli.ui.components.ConfirmButton
+import com.flauschcode.broccoli.ui.components.InfoPill
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +25,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -36,7 +41,6 @@ import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -99,9 +103,9 @@ fun CookingScreen(id: Long, close: () -> Unit) {
         topBar = {
             TopAppBar(
                 title = { Text(r.title, maxLines = 1) },
-                navigationIcon = { IconButton(onClick = close) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } },
+                navigationIcon = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = close) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } },
                 actions = {
-                    if (ingredientSections.isNotEmpty()) IconButton(onClick = { scaling = true }) { Icon(Icons.Filled.Tune, stringResource(R.string.adjust_ingredients)) }
+                    if (ingredientSections.isNotEmpty()) IconButton(shapes = IconButtonDefaults.shapes(), onClick = { scaling = true }) { Icon(Icons.Filled.Tune, stringResource(R.string.adjust_ingredients)) }
                 },
             )
         },
@@ -184,7 +188,7 @@ private fun StepPage(page: CookPage.Step, total: Int, startTimer: (String, Long)
         Spacer(Modifier.size(12.dp))
         Text(stringResource(R.string.step_of, page.number, total), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    page.section?.let { SuggestionChip(onClick = {}, label = { Text(it) }, modifier = Modifier.padding(top = 12.dp)) }
+    page.section?.let { InfoPill(Icons.AutoMirrored.Filled.Label, it, Modifier.padding(top = 12.dp)) }
     Spacer(Modifier.size(16.dp))
     Text(page.text, style = MaterialTheme.typography.headlineSmall)
     val label = page.section ?: stringResource(R.string.step_of, page.number, total)
@@ -212,12 +216,12 @@ private fun ScalingDialog(r: Recipe, vm: RecipeDetailsViewModel, current: Float,
             }
         },
         confirmButton = {
-            TextButton(onClick = {
+            ConfirmButton(stringResource(android.R.string.ok), onClick = {
                 val s = if (simple && base != null) servings.toIntOrNull()?.takeIf { it > 0 }?.let { it.toFloat() / base.quantity }
                 else factor.replace(',', '.').toFloatOrNull()?.takeIf { it > 0 }
                 if (s != null) onScale(s)
-            }) { Text(stringResource(android.R.string.ok)) }
+            })
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        dismissButton = { DismissButton(onDismiss) },
     )
 }

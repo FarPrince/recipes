@@ -1,5 +1,7 @@
 package com.flauschcode.broccoli.ui.settings
 
+import com.flauschcode.broccoli.ui.components.DismissButton
+import com.flauschcode.broccoli.ui.components.ConfirmButton
 import android.content.SharedPreferences
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -10,6 +12,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -62,7 +65,7 @@ fun SingleChoiceDialog(title: String, labels: List<String>, selected: Int, onPic
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        dismissButton = { DismissButton(onDismiss) },
     )
 }
 
@@ -86,8 +89,8 @@ fun MultiChoiceDialog(title: String, labels: List<String>, selected: Set<Int>, o
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { onDone(chosen.value) }) { Text(stringResource(android.R.string.ok)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        confirmButton = { ConfirmButton(stringResource(android.R.string.ok), onClick = { onDone(chosen.value) }) },
+        dismissButton = { DismissButton(onDismiss) },
     )
 }
 

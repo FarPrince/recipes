@@ -34,9 +34,14 @@ class RecipeDetailsViewModel(graph: ApplicationComponent, id: Long) : ViewModel(
         repository.insertOrUpdate(r)
     }
 
-    fun delete(done: () -> Unit) {
+    /** Deletes right away; the returned pair undoes it, or (once undo is gone) removes the photo for good. */
+    fun deleteWithUndo(done: (undo: () -> Unit, commit: () -> Unit) -> Unit) {
         val r = recipe.value ?: return
-        viewModelScope.launch { repository.delete(r).await(); done() }
+        val repo = repository
+        viewModelScope.launch {
+            repo.deleteKeepingImage(r).await()
+            done({ repo.restore(r) }, { repo.forgetImage(r) })
+        }
     }
 
     fun shareText(): Intent? {

@@ -1,5 +1,6 @@
 package com.flauschcode.broccoli.ui.settings
 
+import com.flauschcode.broccoli.ui.components.SegSwitch
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -22,6 +23,8 @@ import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PrivacyTip
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LargeFlexibleTopAppBar
@@ -58,7 +61,7 @@ private fun SettingsScaffold(title: String, back: () -> Unit, content: androidx.
         topBar = {
             LargeFlexibleTopAppBar(
                 title = { Text(title) },
-                navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+                navigationIcon = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
                 scrollBehavior = scroll,
             )
         },
@@ -89,17 +92,18 @@ fun SettingsScreen(back: () -> Unit, backup: () -> Unit) {
         }
         item { SegItem(1, 4, stringResource(R.string.design), supporting = themeLabels[ThemeMode.entries.indexOf(themeMode)], leading = { Icon(Icons.Outlined.BrightnessMedium, null) }, onClick = { dialog = "theme" }) }
         item {
-            SegItem(
+            SegSwitch(
                 2, 4, stringResource(R.string.dynamic_color), supporting = stringResource(if (Build.VERSION.SDK_INT >= 31) R.string.dynamic_color_summary else R.string.dynamic_color_unavailable),
                 leading = { Icon(Icons.Outlined.Palette, null) },
-                trailing = { Switch(checked = dynamic && Build.VERSION.SDK_INT >= 31, enabled = Build.VERSION.SDK_INT >= 31, onCheckedChange = { v -> prefs.edit { putBoolean(ThemePrefs.DYNAMIC, v) }; dynamic = v }) },
+                checked = dynamic && Build.VERSION.SDK_INT >= 31, enabled = Build.VERSION.SDK_INT >= 31,
+                onCheckedChange = { v -> prefs.edit { putBoolean(ThemePrefs.DYNAMIC, v) }; dynamic = v },
             )
         }
         item {
-            SegItem(
+            SegSwitch(
                 3, 4, stringResource(R.string.pure_black), supporting = stringResource(R.string.pure_black_summary),
                 leading = { Icon(Icons.Outlined.Contrast, null) },
-                trailing = { Switch(checked = pureBlack, onCheckedChange = { v -> prefs.edit { putBoolean(ThemePrefs.PURE_BLACK, v) }; pureBlack = v }) },
+                checked = pureBlack, onCheckedChange = { v -> prefs.edit { putBoolean(ThemePrefs.PURE_BLACK, v) }; pureBlack = v },
             )
         }
 

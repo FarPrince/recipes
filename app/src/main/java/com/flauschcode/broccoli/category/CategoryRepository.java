@@ -59,6 +59,19 @@ public class CategoryRepository {
         CompletableFuture.runAsync(() -> categoryDAO.delete(category)).whenComplete((v, e) -> DataChanges.notifyChanged());
     }
 
+    /** Deletes the category and hands back what [restore] needs to undo it: the category and its recipe links. */
+    public CompletableFuture<Runnable> deleteWithUndo(Category category) {
+        return CompletableFuture.supplyAsync(() -> {
+            List<com.flauschcode.broccoli.recipe.RecipeCategoryAssociation> links = categoryDAO.linksFor(category.getCategoryId());
+            categoryDAO.delete(category);
+            Runnable undo = () -> CompletableFuture.runAsync(() -> {
+                categoryDAO.insert(category);
+                categoryDAO.insertLinks(links);
+            }).whenComplete((v, e) -> DataChanges.notifyChanged());
+            return undo;
+        }).whenComplete((v, e) -> DataChanges.notifyChanged());
+    }
+
     public CompletableFuture<Void> insertOrUpdate(Category category) {
         CompletableFuture<Void> future = category.getCategoryId() == 0
                 ? CompletableFuture.runAsync(() -> categoryDAO.insert(category))

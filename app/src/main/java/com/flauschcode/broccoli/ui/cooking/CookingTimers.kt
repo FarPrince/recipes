@@ -178,6 +178,7 @@ object CookingTimers {
             .setContentTitle(context.getString(R.string.timer_done))
             .setContentText(label)
             .setPriority(NotificationCompat.PRIORITY_MAX).setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setFullScreenIntent(openApp(context), true)
             .setOngoing(true).setContentIntent(openApp(context))
             .setDeleteIntent(stopIntent(context, id))
             .addAction(0, context.getString(R.string.timer_stop), stopIntent(context, id)))

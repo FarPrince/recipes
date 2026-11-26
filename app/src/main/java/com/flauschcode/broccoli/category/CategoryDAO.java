@@ -27,6 +27,12 @@ public interface CategoryDAO {
     @Query("SELECT * FROM categories ORDER BY name")
     List<Category> getAll();
 
+    @Query("SELECT * FROM recipes_with_categories WHERE categoryId = :categoryId")
+    List<com.flauschcode.broccoli.recipe.RecipeCategoryAssociation> linksFor(long categoryId);
+
+    @Insert
+    void insertLinks(List<com.flauschcode.broccoli.recipe.RecipeCategoryAssociation> links);
+
     @Query("SELECT * FROM categories WHERE name LIKE :name")
     Category searchByName(String name);
 }

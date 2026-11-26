@@ -1,5 +1,6 @@
 package com.flauschcode.broccoli.ui.categories
 
+import com.flauschcode.broccoli.ui.components.LocalMessages
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -11,6 +12,8 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Label
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -46,7 +49,7 @@ class CategoriesViewModel(graph: ApplicationComponent) : ViewModel() {
     private val repository = graph.categoryRepository()
     val categories = repository.findAll().asFlow().stateIn(viewModelScope, SharingStarted.Eagerly, null)
     fun save(category: Category) { repository.insertOrUpdate(category) }
-    fun delete(category: Category) = repository.delete(category)
+    fun deleteWithUndo(category: Category, done: (Runnable) -> Unit) { repository.deleteWithUndo(category).thenAccept(done) }
 }
 
 @Composable
@@ -54,7 +57,9 @@ fun CategoriesScreen(open: (Category) -> Unit, settings: () -> Unit) {
     val vm = graphViewModel { CategoriesViewModel(it) }
     val categories by vm.categories.collectAsState()
     var editing by remember { mutableStateOf<Category?>(null) }
-    var deleting by remember { mutableStateOf<Category?>(null) }
+    val messages = LocalMessages.current
+    val deletedMessage = stringResource(R.string.category_deleted)
+    val undoLabel = stringResource(R.string.undo)
 
     Scaffold(
         topBar = {
@@ -80,7 +85,7 @@ fun CategoriesScreen(open: (Category) -> Unit, settings: () -> Unit) {
                 SegItem(
                     i, list.size, c.name,
                     leading = { Icon(Icons.Outlined.Label, null, tint = MaterialTheme.colorScheme.primary) },
-                    trailing = { IconButton(onClick = { editing = c }) { Icon(Icons.Outlined.Edit, stringResource(R.string.edit_category)) } },
+                    trailing = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = { editing = c }) { Icon(Icons.Outlined.Edit, stringResource(R.string.edit_category)) } },
                     onClick = { open(c) },
                     modifier = Modifier.animateItem(),
                 )
@@ -95,18 +100,12 @@ fun CategoriesScreen(open: (Category) -> Unit, settings: () -> Unit) {
             onDismiss = { editing = null },
             onConfirm = { name -> vm.save(Category(c.categoryId, name)); editing = null },
             extra = if (c.categoryId != 0L) ({
-                TextButton(onClick = { deleting = c; editing = null }) { Text(stringResource(R.string.delete_action), color = MaterialTheme.colorScheme.error) }
+                TextButton(shapes = ButtonDefaults.shapes(), onClick = {
+                    editing = null
+                    // Remove, then offer Undo.
+                    vm.deleteWithUndo(c) { undo -> messages.undoable(deletedMessage, undoLabel, { undo.run() }) }
+                }) { Text(stringResource(R.string.delete_action), color = MaterialTheme.colorScheme.error) }
             }) else null,
-        )
-    }
-    deleting?.let { c ->
-        AlertDialog(
-            onDismissRequest = { deleting = null },
-            icon = { Icon(Icons.Filled.Delete, null) },
-            title = { Text(stringResource(R.string.delete_category_question)) },
-            text = { Text(c.name) },
-            confirmButton = { TextButton(onClick = { vm.delete(c); deleting = null }) { Text(stringResource(R.string.delete_action), color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton(onClick = { deleting = null }) { Text(stringResource(android.R.string.cancel)) } },
         )
     }
 }

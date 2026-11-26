@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material.icons.filled.Title
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -166,7 +167,7 @@ fun LinesEditor(
                         ),
                         modifier = Modifier.weight(1f).focusRequester(focus),
                     )
-                    IconButton(onClick = { lines.removeAll { it.id == line.id } }) {
+                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = { lines.removeAll { it.id == line.id } }) {
                         Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove_line), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

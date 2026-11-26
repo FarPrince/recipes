@@ -1,6 +1,16 @@
 package com.flauschcode.broccoli.ui.details
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.derivedStateOf
+import com.flauschcode.broccoli.ui.components.InfoPill
+import com.flauschcode.broccoli.ui.components.KitMenu
+import com.flauschcode.broccoli.ui.components.KitMenuItem
+import com.flauschcode.broccoli.ui.components.LocalMessages
+import com.flauschcode.broccoli.ui.components.sharedPhoto
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
@@ -10,6 +20,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.filled.Toc
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.SegmentedButton
@@ -20,7 +31,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import com.flauschcode.broccoli.recipe.cooking.NutritionScaler
 import com.flauschcode.broccoli.recipe.directions.Direction
 import com.flauschcode.broccoli.recipe.ingredients.Ingredient
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -130,19 +140,22 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
     val scope = rememberCoroutineScope()
     var scale by rememberSaveable(id) { mutableFloatStateOf(1f) }
     var menu by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
     var outline by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
     val labels = Labels(stringResource(R.string.ingredients), stringResource(R.string.directions), stringResource(R.string.nutritional_values), stringResource(R.string.notes))
     val blocks = remember(r.imageName, r.ingredients, r.directions, r.nutritionalValues, r.notes) { blocksFor(r, labels) }
     val headings = blocks.withIndex().filter { it.value.heading != null }
+    val messages = LocalMessages.current
+    // Once the photo and title have scrolled away, a bar fades in with the title and the section you are in.
+    val barShown by remember { derivedStateOf { list.firstVisibleItemIndex >= 2 } }
+    val currentSection by remember(headings) { derivedStateOf { headings.lastOrNull { it.index <= list.firstVisibleItemIndex }?.value?.heading } }
     val density = LocalDensity.current
     val topInset = WindowInsets.statusBars.getTop(density) + with(density) { 64.dp.roundToPx() }
 
     val pdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) scope.launch {
             val ok = vm.exportPdf(uri, scale)
-            Toast.makeText(context, if (ok) R.string.pdf_saved else R.string.recipe_could_not_be_exported_message, Toast.LENGTH_SHORT).show()
+            messages.show(context.getString(if (ok) R.string.pdf_saved else R.string.recipe_could_not_be_exported_message))
         }
     }
 
@@ -153,7 +166,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                     when (block) {
                         Block.Photo -> RecipeImage(
                             r.imageName, vm.images,
-                            Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(bottomStart = Corner.xl, bottomEnd = Corner.xl)),
+                            Modifier.fillMaxWidth().aspectRatio(4f / 3f).sharedPhoto(r.recipeId).clip(RoundedCornerShape(bottomStart = Corner.xl, bottomEnd = Corner.xl)),
                         )
                         Block.NoPhoto -> Spacer(Modifier.statusBarsPadding().height(56.dp))
                         Block.Header -> Header(r, hashtag)
@@ -169,62 +182,70 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                 }
             }
 
-            FilledTonalIconButton(
-                onClick = back, shapes = IconButtonDefaults.shapes(),
-                modifier = Modifier.statusBarsPadding().padding(12.dp),
-            ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
+            val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            AnimatedVisibility(!barShown, enter = fadeIn(effects), exit = fadeOut(effects)) {
+                FilledTonalIconButton(
+                    onClick = back, shapes = IconButtonDefaults.shapes(),
+                    modifier = Modifier.statusBarsPadding().padding(12.dp),
+                ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
+            }
+            AnimatedVisibility(barShown, enter = fadeIn(effects), exit = fadeOut(effects)) {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.statusBarsPadding().height(64.dp).padding(horizontal = 4.dp).clickable(enabled = headings.size >= 2) { outline = true },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        IconButton(onClick = back, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                        Column(Modifier.weight(1f).padding(start = 4.dp, end = 16.dp)) {
+                            Text(r.title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            currentSection?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                        }
+                    }
+                }
+            }
 
             HorizontalFloatingToolbar(
                 expanded = true,
                 colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().offset(y = (-16).dp),
             ) {
-                IconToggleButton(checked = r.isFavorite, onCheckedChange = { vm.toggleFavorite() }) {
+                IconToggleButton(shapes = IconButtonDefaults.toggleableShapes(), checked = r.isFavorite, onCheckedChange = { vm.toggleFavorite() }) {
                     Icon(
                         if (r.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                         contentDescription = stringResource(if (r.isFavorite) R.string.remove_from_favorite_action else R.string.mark_as_favorite_action),
                     )
                 }
-                if (headings.size >= 2) IconButton(onClick = { outline = true }) {
+                if (headings.size >= 2) IconButton(shapes = IconButtonDefaults.shapes(), onClick = { outline = true }) {
                     Icon(Icons.AutoMirrored.Filled.Toc, contentDescription = stringResource(R.string.jump_to))
                 }
-                IconButton(onClick = { vm.shareText()?.let { context.startActivity(Intent.createChooser(it, null)) } }) {
+                IconButton(shapes = IconButtonDefaults.shapes(), onClick = { vm.shareText()?.let { context.startActivity(Intent.createChooser(it, null)) } }) {
                     Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.share_action))
                 }
-                IconButton(onClick = edit) { Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit_action)) }
+                IconButton(shapes = IconButtonDefaults.shapes(), onClick = edit) { Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit_action)) }
                 FilledIconButton(onClick = cook, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(width = 64.dp, height = 48.dp)) {
                     Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.cook_action))
                 }
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more)) }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, shape = RoundedCornerShape(Corner.lg)) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.share_as_file_action)) },
-                            leadingIcon = { Icon(Icons.Outlined.Description, null) },
-                            onClick = {
-                                menu = false
-                                scope.launch {
-                                    val intent = try { vm.shareFile() } catch (e: Exception) { null }
-                                    if (intent != null) context.startActivity(Intent.createChooser(intent, null))
-                                    else Toast.makeText(context, R.string.recipe_could_not_be_exported_message, Toast.LENGTH_SHORT).show()
-                                }
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.create_pdf)) },
-                            leadingIcon = { Icon(Icons.Filled.PictureAsPdf, null) },
-                            onClick = { menu = false; pdf.launch(BackupFormat.slug(r.title) + ".pdf") },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.duplicate_action)) },
-                            leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
-                            onClick = { menu = false; duplicate() },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.delete_action), color = MaterialTheme.colorScheme.error) },
-                            leadingIcon = { Icon(Icons.Filled.Delete, null, tint = MaterialTheme.colorScheme.error) },
-                            onClick = { menu = false; confirmDelete = true },
-                        )
+                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more)) }
+                    KitMenu(expanded = menu, onDismiss = { menu = false }) {
+                        KitMenuItem(stringResource(R.string.share_as_file_action), icon = Icons.Outlined.Description, onClick = {
+                            menu = false
+                            scope.launch {
+                                val intent = try { vm.shareFile() } catch (e: Exception) { null }
+                                if (intent != null) context.startActivity(Intent.createChooser(intent, null))
+                                else messages.show(context.getString(R.string.recipe_could_not_be_exported_message))
+                            }
+                        })
+                        KitMenuItem(stringResource(R.string.create_pdf), icon = Icons.Filled.PictureAsPdf, onClick = { menu = false; pdf.launch(BackupFormat.slug(r.title) + ".pdf") })
+                        KitMenuItem(stringResource(R.string.duplicate_action), icon = Icons.Filled.ContentCopy, onClick = { menu = false; duplicate() })
+                        KitMenuItem(stringResource(R.string.delete_action), icon = Icons.Filled.Delete, destructive = true, onClick = {
+                            menu = false
+                            // Remove, then offer Undo: no confirmation dialog.
+                            vm.deleteWithUndo { undo, commit ->
+                                messages.undoable(context.getString(R.string.recipe_deleted_message), context.getString(R.string.undo), undo, commit)
+                                back()
+                            }
+                        })
                     }
                 }
             }
@@ -241,19 +262,6 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
         },
     )
 
-    if (confirmDelete) AlertDialog(
-        onDismissRequest = { confirmDelete = false },
-        icon = { Icon(Icons.Filled.Delete, null) },
-        title = { Text(stringResource(R.string.delete_recipe_question)) },
-        text = { Text(r.title) },
-        confirmButton = {
-            TextButton(onClick = {
-                confirmDelete = false
-                vm.delete { Toast.makeText(context, R.string.recipe_deleted_message, Toast.LENGTH_SHORT).show(); back() }
-            }) { Text(stringResource(R.string.delete_action), color = MaterialTheme.colorScheme.error) }
-        },
-        dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(android.R.string.cancel)) } },
-    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -263,8 +271,8 @@ private fun Header(r: Recipe, hashtag: (String) -> Unit) {
     Column(Modifier.padding(horizontal = 20.dp).padding(top = 20.dp)) {
         Text(r.title, style = MaterialTheme.typography.headlineMediumEmphasized)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-            if (r.servings.isNotBlank()) AssistChip(onClick = {}, label = { Text(r.servings) }, leadingIcon = { Icon(Icons.Outlined.People, null, Modifier.size(18.dp)) })
-            if (r.preparationTime.isNotBlank()) AssistChip(onClick = {}, label = { Text(r.preparationTime) }, leadingIcon = { Icon(Icons.Outlined.Schedule, null, Modifier.size(18.dp)) })
+            if (r.servings.isNotBlank()) InfoPill(Icons.Outlined.People, r.servings, Modifier.align(Alignment.CenterVertically))
+            if (r.preparationTime.isNotBlank()) InfoPill(Icons.Outlined.Schedule, r.preparationTime, Modifier.align(Alignment.CenterVertically))
             if (r.source.isNotBlank()) {
                 val isUrl = r.source.startsWith("http")
                 AssistChip(
@@ -333,12 +341,12 @@ private fun IngredientsTitle(r: Recipe, vm: RecipeDetailsViewModel, scale: Float
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 12.dp)) {
                 FilledTonalIconButton(
                     onClick = { val n = (base.quantity * scale).toInt() - 1; if (n >= 1) setScale(n.toFloat() / base.quantity) },
-                    shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(36.dp),
+                    shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(48.dp),
                 ) { Icon(Icons.Filled.Remove, stringResource(R.string.fewer_servings)) }
                 Text(servings, style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.widthIn(min = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 FilledTonalIconButton(
                     onClick = { val n = (base.quantity * scale).toInt() + 1; setScale(n.toFloat() / base.quantity) },
-                    shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(36.dp),
+                    shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(48.dp),
                 ) { Icon(Icons.Filled.Add, stringResource(R.string.more_servings)) }
             }
         }

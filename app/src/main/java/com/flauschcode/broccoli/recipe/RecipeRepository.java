@@ -117,6 +117,25 @@ public class RecipeRepository {
         }).whenComplete((id, e) -> DataChanges.notifyChanged());
     }
 
+    /**
+     * Deletes the recipe but keeps its photo, so [restore] can bring it back exactly (same id, categories and photo).
+     * Call [forgetImage] once undo is no longer offered.
+     */
+    public CompletableFuture<Void> deleteKeepingImage(Recipe recipe) {
+        return CompletableFuture.runAsync(() -> recipeDAO.delete(recipe.getCoreRecipe())).whenComplete((v, e) -> DataChanges.notifyChanged());
+    }
+
+    public CompletableFuture<Void> restore(Recipe recipe) {
+        return CompletableFuture.runAsync(() -> {
+            recipeDAO.insert(recipe.getCoreRecipe());
+            recipe.getCategories().forEach(category -> recipeDAO.insert(new RecipeCategoryAssociation(recipe.getRecipeId(), category.getCategoryId())));
+        }).whenComplete((v, e) -> DataChanges.notifyChanged());
+    }
+
+    public void forgetImage(Recipe recipe) {
+        if (!recipe.getImageName().isEmpty()) recipeImageService.deleteImage(recipe.getImageName());
+    }
+
     public CompletableFuture<Void> delete(Recipe recipe) {
         return CompletableFuture.allOf(
                 recipeImageService.deleteImage(recipe.getImageName()),
