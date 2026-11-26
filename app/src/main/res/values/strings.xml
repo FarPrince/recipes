@@ -1213,4 +1213,8 @@
 
     <string name="create_pdf">Create PDF</string>
 
+    <!-- m3e fork: backups -->
+    <string name="backup_channel">Backups</string>
+    <string name="backup_failed">Backup failed</string>
+    <string name="backup_failed_hint">Open Broccoli to check the backup folder.</string>
 </resources>

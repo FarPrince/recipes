@@ -24,6 +24,9 @@ public interface CategoryDAO {
     @Query("SELECT * FROM categories ORDER BY name")
     LiveData<List<Category>> findAll();
 
+    @Query("SELECT * FROM categories ORDER BY name")
+    List<Category> getAll();
+
     @Query("SELECT * FROM categories WHERE name LIKE :name")
     Category searchByName(String name);
 }

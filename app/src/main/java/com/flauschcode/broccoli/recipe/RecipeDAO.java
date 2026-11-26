@@ -67,4 +67,12 @@ public interface RecipeDAO {
     @Query("SELECT * FROM recipes")
     List<Recipe> findAll();
 
+    @Transaction
+    @Query("SELECT * FROM recipes WHERE uuid = :uuid LIMIT 1")
+    Recipe findByUuid(String uuid);
+
+    @Query("SELECT * FROM recipes WHERE recipeId = :recipeId LIMIT 1")
+    @Transaction
+    LiveData<Recipe> observe(long recipeId);
+
 }

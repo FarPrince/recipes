@@ -1,12 +1,16 @@
 package com.flauschcode.broccoli.recipe;
 
+import androidx.annotation.NonNull;
+import androidx.room.ColumnInfo;
 import androidx.room.Entity;
+import androidx.room.Index;
 import androidx.room.PrimaryKey;
 
 import java.io.Serializable;
 import java.util.Objects;
+import java.util.UUID;
 
-@Entity(tableName = "recipes")
+@Entity(tableName = "recipes", indices = {@Index("uuid")})
 public class CoreRecipe implements Serializable {
 
     @PrimaryKey(autoGenerate = true)
@@ -26,6 +30,49 @@ public class CoreRecipe implements Serializable {
     private String notes = "";
 
     private boolean favorite = false;
+
+    /** Stable identity across devices and backups. */
+    @NonNull
+    @ColumnInfo(defaultValue = "")
+    private String uuid = UUID.randomUUID().toString();
+
+    /** Epoch millis of the last user edit, used to resolve restores (newer wins). */
+    @ColumnInfo(defaultValue = "0")
+    private long updatedAt = 0;
+
+    @NonNull
+    public String getUuid() {
+        return uuid;
+    }
+
+    public void setUuid(@NonNull String uuid) {
+        this.uuid = uuid;
+    }
+
+    public long getUpdatedAt() {
+        return updatedAt;
+    }
+
+    public void setUpdatedAt(long updatedAt) {
+        this.updatedAt = updatedAt;
+    }
+
+    /** A copy with a new identity, for "duplicate recipe". */
+    public CoreRecipe duplicate() {
+        CoreRecipe copy = new CoreRecipe();
+        copy.title = title;
+        copy.imageName = imageName;
+        copy.description = description;
+        copy.servings = servings;
+        copy.preparationTime = preparationTime;
+        copy.source = source;
+        copy.ingredients = ingredients;
+        copy.directions = directions;
+        copy.nutritionalValues = nutritionalValues;
+        copy.notes = notes;
+        copy.favorite = favorite;
+        return copy;
+    }
 
     public long getRecipeId() {
         return recipeId;

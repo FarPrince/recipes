@@ -1,5 +1,7 @@
 package com.flauschcode.broccoli.category;
 
+import com.flauschcode.broccoli.backup.DataChanges;
+
 import android.app.Application;
 
 import androidx.lifecycle.LiveData;
@@ -40,16 +42,30 @@ public class CategoryRepository {
         return allCategories;
     }
 
+    public CompletableFuture<List<Category>> getAll() {
+        return CompletableFuture.supplyAsync(categoryDAO::getAll);
+    }
+
+    /** Returns the category called [name], creating it if needed. Must not run on the main thread. */
+    public Category findOrCreate(String name) {
+        Category existing = categoryDAO.searchByName(name);
+        if (existing != null) {
+            return existing;
+        }
+        Category category = new Category(name);
+        categoryDAO.insert(category);
+        return categoryDAO.searchByName(name);
+    }
+
     public void delete(Category category) {
-        CompletableFuture.runAsync(() -> categoryDAO.delete(category));
+        CompletableFuture.runAsync(() -> categoryDAO.delete(category)).whenComplete((v, e) -> DataChanges.notifyChanged());
     }
 
     public CompletableFuture<Void> insertOrUpdate(Category category) {
-        if (category.getCategoryId() == 0) {
-            return CompletableFuture.runAsync(() -> categoryDAO.insert(category));
-        } else {
-            return CompletableFuture.runAsync(() -> categoryDAO.update(category));
-        }
+        CompletableFuture<Void> future = category.getCategoryId() == 0
+                ? CompletableFuture.runAsync(() -> categoryDAO.insert(category))
+                : CompletableFuture.runAsync(() -> categoryDAO.update(category));
+        return future.whenComplete((v, e) -> DataChanges.notifyChanged());
     }
 
     public CompletableFuture<List<Category>> retainExisting(List<Category> categories) {

@@ -36,9 +36,8 @@ public class Recipe extends BaseObservable implements Serializable {
     public Recipe() {}
 
     public Recipe(Recipe other) {
-        this.coreRecipe = other.getCoreRecipe();
+        this.coreRecipe = other.getCoreRecipe().duplicate();
         this.categories.addAll(other.getCategories());
-        this.setRecipeId(0);
     }
 
     @JsonIgnore
@@ -166,6 +165,24 @@ public class Recipe extends BaseObservable implements Serializable {
 
     public void setFavorite(boolean favorite) {
         this.coreRecipe.setFavorite(favorite);
+    }
+
+    public String getUuid() {
+        return coreRecipe.getUuid();
+    }
+
+    public void setUuid(String uuid) {
+        if (uuid != null && !uuid.isEmpty()) {
+            this.coreRecipe.setUuid(uuid);
+        }
+    }
+
+    public long getUpdatedAt() {
+        return coreRecipe.getUpdatedAt();
+    }
+
+    public void setUpdatedAt(long updatedAt) {
+        this.coreRecipe.setUpdatedAt(updatedAt);
     }
 
     @JsonIgnore

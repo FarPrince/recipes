@@ -22,7 +22,7 @@ import javax.inject.Inject;
 
 public class ShareRecipeAsFileService {
 
-    private static final String AUTHORITY = "com.flauschcode.broccoli.fileprovider";
+    private static final String AUTHORITY = com.flauschcode.broccoli.BuildConfig.APPLICATION_ID + ".fileprovider";
 
     private final Application application;
     private final RecipeZipWriter recipeZipWriter;

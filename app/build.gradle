@@ -57,6 +57,9 @@ android {
     room {
         schemaDirectory "$projectDir/schemas"
     }
+    sourceSets {
+        androidTest.assets.srcDirs += files("$projectDir/schemas")
+    }
     testOptions {
         animationsDisabled = true
         managedDevices {

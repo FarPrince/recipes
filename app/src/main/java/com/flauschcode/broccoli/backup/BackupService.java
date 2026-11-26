@@ -41,7 +41,7 @@ import javax.inject.Singleton;
 @Singleton
 public class BackupService {
 
-    private static final String AUTHORITY = "com.flauschcode.broccoli.fileprovider";
+    private static final String AUTHORITY = com.flauschcode.broccoli.BuildConfig.APPLICATION_ID + ".fileprovider";
 
     Application application;
     RecipeZipWriter recipeZipWriter;

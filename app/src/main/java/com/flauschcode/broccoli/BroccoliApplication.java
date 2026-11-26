@@ -33,6 +33,12 @@ public class BroccoliApplication extends Application implements HasAndroidInject
         return dispatchingAndroidInjector;
     }
 
+    private ApplicationComponent component;
+
+    public ApplicationComponent getComponent() {
+        return component;
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();
@@ -48,10 +54,11 @@ public class BroccoliApplication extends Application implements HasAndroidInject
                 .database(new DatabaseModule(this))
                 .build();
         applicationComponent.inject(this);
+        component = applicationComponent;
+        component.backupScheduler().install();
 
         BindingComponent bindingComponent = DaggerBindingComponent.builder()
                 .applicationComponent(applicationComponent)
-                .application(this)
                 .build();
         bindingComponent.inject(this);
         DataBindingUtil.setDefaultComponent(bindingComponent);

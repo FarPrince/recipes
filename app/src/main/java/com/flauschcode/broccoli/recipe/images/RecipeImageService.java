@@ -25,7 +25,7 @@ import id.zelory.compressor.Compressor;
 
 public class RecipeImageService {
 
-    private static final String AUTHORITY = "com.flauschcode.broccoli.fileprovider";
+    private static final String AUTHORITY = com.flauschcode.broccoli.BuildConfig.APPLICATION_ID + ".fileprovider";
 
     private Application application;
     private Compressor compressor;

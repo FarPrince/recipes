@@ -1,5 +1,7 @@
 package com.flauschcode.broccoli.recipe;
 
+import com.flauschcode.broccoli.backup.DataChanges;
+
 import androidx.lifecycle.LiveData;
 import androidx.room.Transaction;
 
@@ -127,8 +129,16 @@ public class RecipeRepository {
         return favoriteStates;
     }
 
-    @Transaction
     public CompletableFuture<Long> insertOrUpdate(Recipe recipe) {
+        return insertOrUpdate(recipe, true);
+    }
+
+    /** @param touch whether to stamp updatedAt with now; restores keep the backup's timestamp. */
+    @Transaction
+    public CompletableFuture<Long> insertOrUpdate(Recipe recipe, boolean touch) {
+        if (touch || recipe.getUpdatedAt() == 0) {
+            recipe.setUpdatedAt(System.currentTimeMillis());
+        }
         return CompletableFuture.supplyAsync(() -> {
             if (recipe.getRecipeId() == 0) {
                 long recipeId = recipeDAO.insert(recipe.getCoreRecipe());
@@ -141,14 +151,22 @@ public class RecipeRepository {
                 recipe.getCategories().forEach(category -> recipeDAO.insert(new RecipeCategoryAssociation(recipe.getRecipeId(), category.getCategoryId())));
                 return recipe.getRecipeId();
             }
-        });
+        }).whenComplete((id, e) -> DataChanges.notifyChanged());
     }
 
     public CompletableFuture<Void> delete(Recipe recipe) {
         return CompletableFuture.allOf(
                 recipeImageService.deleteImage(recipe.getImageName()),
                 CompletableFuture.runAsync(() -> recipeDAO.delete(recipe.getCoreRecipe()))
-        );
+        ).whenComplete((v, e) -> DataChanges.notifyChanged());
+    }
+
+    public CompletableFuture<Recipe> findByUuid(String uuid) {
+        return CompletableFuture.supplyAsync(() -> recipeDAO.findByUuid(uuid));
+    }
+
+    public LiveData<Recipe> observe(long recipeId) {
+        return recipeDAO.observe(recipeId);
     }
 
     public CompletableFuture<List<Recipe>> findAll() {

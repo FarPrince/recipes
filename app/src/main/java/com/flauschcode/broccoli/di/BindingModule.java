@@ -28,12 +28,6 @@ class BindingModule {
 
     @Provides
     @DataBinding
-    SeasonalCalendarHolder seasonalCalendarHolder(Application application) {
-        return new SeasonalCalendarHolder(application);
-    }
-
-    @Provides
-    @DataBinding
     // Might make sense to refactor RecipeImageService since the method which uses the compressor is not really needed in DataBinding scope
     Compressor compressor(Application application) {
         return new Compressor(application);

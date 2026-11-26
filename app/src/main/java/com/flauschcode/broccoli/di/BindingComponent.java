@@ -12,9 +12,6 @@ public interface BindingComponent extends androidx.databinding.DataBindingCompon
     @Component.Builder
     interface Builder {
 
-        @BindsInstance
-        Builder application(Application application);
-
         Builder applicationComponent(ApplicationComponent applicationComponent);
 
         BindingComponent build();
