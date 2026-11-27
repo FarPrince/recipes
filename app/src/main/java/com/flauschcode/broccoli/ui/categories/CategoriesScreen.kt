@@ -39,7 +39,8 @@ import com.flauschcode.broccoli.category.Category
 import com.flauschcode.broccoli.di.ApplicationComponent
 import com.flauschcode.broccoli.ui.components.EmptyState
 import com.flauschcode.broccoli.ui.components.SegItem
-import com.flauschcode.broccoli.ui.components.TopLevelBar
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.flauschcode.broccoli.ui.editor.CategoryNameDialog
 import com.flauschcode.broccoli.ui.graphViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -53,7 +54,7 @@ class CategoriesViewModel(graph: ApplicationComponent) : ViewModel() {
 }
 
 @Composable
-fun CategoriesScreen(open: (Category) -> Unit, settings: () -> Unit) {
+fun CategoriesScreen(open: (Category) -> Unit, back: () -> Unit) {
     val vm = graphViewModel { CategoriesViewModel(it) }
     val categories by vm.categories.collectAsState()
     var editing by remember { mutableStateOf<Category?>(null) }
@@ -63,9 +64,10 @@ fun CategoriesScreen(open: (Category) -> Unit, settings: () -> Unit) {
 
     Scaffold(
         topBar = {
-            TopLevelBar(onSettings = settings) {
-                Text(stringResource(R.string.categories), style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.padding(start = 4.dp))
-            }
+            TopAppBar(
+                title = { Text(stringResource(R.string.categories)) },
+                navigationIcon = { IconButton(onClick = back, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
+            )
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(

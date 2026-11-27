@@ -12,7 +12,11 @@ import com.flauschcode.broccoli.ui.components.DismissButton
 import com.flauschcode.broccoli.ui.components.KitMenu
 import com.flauschcode.broccoli.ui.components.KitMenuItem
 import com.flauschcode.broccoli.ui.components.SlideButton
-import com.flauschcode.broccoli.ui.components.aboveKeyboard
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import com.flauschcode.broccoli.ui.components.sharedPhoto
 import kotlinx.coroutines.launch
 import android.content.Context
@@ -56,6 +60,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButtonMenu
 import androidx.compose.material3.FloatingActionButtonMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -96,7 +101,7 @@ import com.flauschcode.broccoli.ui.components.TopLevelBar
 import com.flauschcode.broccoli.ui.theme.CardShape
 
 @Composable
-fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit, importUrl: (String) -> Unit, settings: () -> Unit) {
+fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit, importUrl: (String) -> Unit, settings: () -> Unit, editCategories: () -> Unit) {
     val filter by vm.filter.collectAsState()
     val recipes by vm.recipes.collectAsState()
     val categories by vm.categories.collectAsState()
@@ -119,8 +124,8 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
         },
         bottomBar = {
             // Pinned to the bottom, on the page's own surface; the grid scrolls under it and it rides up with the keyboard.
-            Column(Modifier.background(MaterialTheme.colorScheme.surface).aboveKeyboard()) {
-                FilterRow(vm, filter, categories)
+            Column(Modifier.background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) {
+                FilterRow(vm, filter, categories, editCategories)
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     SlideButton(filtered, Icons.Filled.Close, stringResource(R.string.clear_filters), onClick = vm::clear)
                     SearchPill(
@@ -195,7 +200,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
  * one line: the category dropdown and the last chip give up width (and ellipsize) when the screen is narrow.
  */
 @Composable
-private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: List<Category>) {
+private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: List<Category>, editCategories: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val selectedCategory = categories.firstOrNull { it == filter.category }
     Row(
@@ -228,6 +233,8 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
                     KitMenuItem(c.name.trim(), onClick = { menu = false; vm.setCategory(c) }, selected = c == selectedCategory, showTick = true)
                 }
                 if (categories.isEmpty()) KitMenuItem(stringResource(R.string.no_categories_message), onClick = {}, enabled = false)
+                HorizontalDivider(Modifier.padding(vertical = 4.dp, horizontal = 12.dp))
+                KitMenuItem(stringResource(R.string.edit_categories), icon = Icons.Filled.Edit, showTick = categories.isNotEmpty(), onClick = { menu = false; editCategories() })
             }
         }
         FilterChip(

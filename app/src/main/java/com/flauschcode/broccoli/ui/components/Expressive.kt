@@ -171,24 +171,6 @@ fun SlideButton(visible: Boolean, icon: ImageVector, contentDescription: String,
 }
 
 /**
- * For a bar pinned at the bottom of a page that may itself sit above a navigation bar: lifts it exactly onto the
- * keyboard, without the gap plain imePadding() leaves when something below it already takes space.
- */
-@Composable
-fun Modifier.aboveKeyboard(): Modifier {
-    val density = LocalDensity.current
-    val ime = WindowInsets.ime.getBottom(density)
-    var below by remember { mutableIntStateOf(0) }
-    val lift = with(density) { (ime - below).coerceAtLeast(0).toDp() }
-    return this
-        .onGloballyPositioned { c ->
-            val root = c.findRootCoordinates().size.height
-            below = (root - (c.positionInWindow().y + c.size.height)).toInt()
-        }
-        .padding(bottom = lift)
-}
-
-/**
  * Short messages for the whole app. They run in the app's scope, so a message (and its Undo) outlives the page
  * that sent it, e.g. a recipe's page that closes once the recipe is deleted.
  */

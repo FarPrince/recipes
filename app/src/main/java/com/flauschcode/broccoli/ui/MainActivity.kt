@@ -37,7 +37,7 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
@@ -101,20 +101,12 @@ class MainActivity : ComponentActivity() {
     private fun firstUrl(text: String): String? = Regex("""https?://\S+""").find(text)?.value ?: text.trim().takeIf { it.isNotEmpty() }
 }
 
-private data class TopLevel(val route: Any, val label: Int, val icon: ImageVector, val selectedIcon: ImageVector)
-
-private val topLevel = listOf(
-    TopLevel(RecipesRoute, R.string.recipes, Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Filled.MenuBook),
-    TopLevel(CategoriesRoute, R.string.categories, Icons.Outlined.Category, Icons.Filled.Category),
-)
-
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val destination = entry?.destination
-    val current = topLevel.firstOrNull { t -> destination?.hasRoute(t.route::class) == true }
     // The Recipes list is shared: categories and hashtags in recipes filter it.
     val recipes = graphViewModel { RecipesViewModel(it) }
 
@@ -122,27 +114,12 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
         if (pendingRoute != null) { nav.navigate(pendingRoute); onRouteConsumed() }
     }
 
-    val adaptive = NavigationSuiteScaffoldDefaults.navigationSuiteType(currentWindowAdaptiveInfo())
     val snackbar = remember { SnackbarHostState() }
     val appScope = rememberCoroutineScope()
     val messages = remember { AppMessages(appScope, snackbar) }
     CompositionLocalProvider(LocalSnackbar provides snackbar, LocalMessages provides messages) {
     Box(Modifier.fillMaxSize()) {
-    NavigationSuiteScaffold(
-        layoutType = if (current != null) adaptive else NavigationSuiteType.None,
-        navigationSuiteItems = {
-            topLevel.forEach { t ->
-                val selected = t == current
-                item(
-                    selected = selected,
-                    onClick = { nav.navigateTopLevel(t.route) },
-                    icon = { Icon(if (selected) t.selectedIcon else t.icon, contentDescription = null) },
-                    label = { Text(stringResource(t.label)) },
-                )
-            }
-        },
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
+    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
         SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransition provides this) {
         NavHost(
@@ -161,10 +138,11 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                     create = { nav.navigate(EditorRoute()) },
                     importUrl = { nav.navigate(EditorRoute(importUrl = it)) },
                     settings = { nav.navigate(SettingsRoute) },
+                    editCategories = { nav.navigate(CategoriesRoute) },
                 )
             }
             page<CategoriesRoute> {
-                CategoriesScreen(open = { category -> recipes.setCategory(category); nav.navigateTopLevel(RecipesRoute) }, settings = { nav.navigate(SettingsRoute) })
+                CategoriesScreen(open = { category -> recipes.setCategory(category); nav.popBackStack(RecipesRoute, inclusive = false) }, back = { nav.popBackStack() })
             }
             page<DetailsRoute> { back ->
                 val id = back.toRoute<DetailsRoute>().id
@@ -202,8 +180,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
     }
     // Snackbars sit above whatever is at the bottom: the Recipes search bar and the navigation bar.
     val bottom = when {
-        destination?.hasRoute(RecipesRoute::class) == true -> 272.dp
-        current != null -> 96.dp
+        destination?.hasRoute(RecipesRoute::class) == true -> 192.dp
         else -> 16.dp
     }
     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = bottom))
@@ -215,8 +192,3 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
 private inline fun <reified T : Any> NavGraphBuilder.page(noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit) =
     composable<T> { entry -> CompositionLocalProvider(LocalNavAnimatedScope provides this) { content(entry) } }
 
-private fun NavHostController.navigateTopLevel(route: Any) = navigate(route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
-    launchSingleTop = true
-    restoreState = true
-}

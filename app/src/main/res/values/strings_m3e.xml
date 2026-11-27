@@ -77,4 +77,5 @@
     <string name="scroll_to_top">Back to top</string>
     <string name="undo">Undo</string>
     <string name="category_deleted">Category deleted</string>
+    <string name="edit_categories">Edit categories…</string>
 </resources>
