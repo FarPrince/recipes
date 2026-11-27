@@ -53,11 +53,21 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import com.flauschcode.broccoli.R
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateSetOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import kotlinx.coroutines.launch
 import com.flauschcode.broccoli.ui.components.LocalMessages
 import com.flauschcode.broccoli.ui.theme.FieldShape
 import com.flauschcode.broccoli.ui.theme.SegGap
 import com.flauschcode.broccoli.ui.theme.segShape
-import kotlin.math.roundToInt
 
 /**
  * Ingredients or directions as rows that can be dragged into order (long-press the handle), with section headers
@@ -84,6 +94,9 @@ fun LinesEditor(
     var dragging by remember { mutableStateOf<Long?>(null) }
     var offset by remember { mutableFloatStateOf(0f) }
     var focusId by remember { mutableStateOf<Long?>(null) }
+    // Rows the user just added (or brought back) grow in; rows loaded with the recipe are simply there.
+    val growing = remember { mutableStateSetOf<Long>() }
+    fun added(vararg ids: Long) { growing.addAll(ids.toList()) }
     val haptics = LocalHapticFeedback.current
     val messages = LocalMessages.current
     val removedLine = stringResource(R.string.line_removed)
@@ -95,7 +108,7 @@ fun LinesEditor(
         if (at < 0) return
         lines.removeAt(at)
         messages.undoable(if (line.header) removedSection else removedLine, undoLabel, undo = {
-            if (lines.none { it.id == line.id }) lines.add(at.coerceAtMost(lines.size), line)
+            if (lines.none { it.id == line.id }) { added(line.id); lines.add(at.coerceAtMost(lines.size), line) }
         })
     }
 
@@ -103,7 +116,15 @@ fun LinesEditor(
         var number = 0
         lines.forEachIndexed { index, line ->
             if (!line.header) number++
+            val rowNumber = number
+            key(line.id) {
             val isDragged = dragging == line.id
+            val appear = remember { MutableTransitionState(line.id !in growing).apply { targetState = true } }
+            if (appear.isIdle && appear.currentState) growing.remove(line.id)
+            AnimatedVisibility(
+                appear,
+                enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
+            ) {
             val elevation by animateDpAsState(if (isDragged) 8.dp else 0.dp, label = "lift")
             val focus = remember(line.id) { FocusRequester() }
             LaunchedEffect(focusId) { if (focusId == line.id) { focus.requestFocus(); focusId = null } }
@@ -115,6 +136,8 @@ fun LinesEditor(
                     .fillMaxWidth()
                     .padding(bottom = SegGap)
                     .onSizeChanged { heights[line.id] = it.height }
+                    // Neighbours slide into their new place while a row is dragged past them.
+                    .slideToPlace(enabled = dragging != null && !isDragged)
                     .graphicsLayer { translationY = if (isDragged) offset else 0f; scaleX = if (isDragged) 1.02f else 1f; scaleY = scaleX }
                     .shadow(elevation, segShape(index, lines.size)),
             ) {
@@ -146,7 +169,7 @@ fun LinesEditor(
                             },
                     )
                     if (numbered && !line.header) {
-                        Text("$number.", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp).width(24.dp))
+                        Text("$rowNumber.", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 8.dp).width(24.dp))
                     } else if (line.header) {
                         Icon(Icons.Filled.Title, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(start = 8.dp).size(20.dp))
                     }
@@ -160,6 +183,7 @@ fun LinesEditor(
                                 if (parts.isEmpty()) return@TextField
                                 lines[i] = line.copy(text = parts.first())
                                 val extra = parts.drop(1).map { p -> parseLines(p).firstOrNull() ?: editLine(p) }
+                                added(*extra.map { it.id }.toLongArray())
                                 lines.addAll(i + 1, extra)
                                 if (extra.isNotEmpty()) focusId = extra.last().id
                             } else {
@@ -172,6 +196,7 @@ fun LinesEditor(
                         keyboardActions = KeyboardActions(onNext = {
                             val i = lines.indexOfFirst { it.id == line.id }
                             val new = editLine()
+                            added(new.id)
                             lines.add(i + 1, new)
                             focusId = new.id
                         }),
@@ -186,17 +211,34 @@ fun LinesEditor(
                     }
                 }
             }
+            }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-            OutlinedButton(onClick = { val l = editLine(); lines.add(l); focusId = l.id }, shapes = ButtonDefaults.shapes()) {
+            OutlinedButton(onClick = { val l = editLine(); added(l.id); lines.add(l); focusId = l.id }, shapes = ButtonDefaults.shapes()) {
                 Icon(Icons.Filled.Add, null, Modifier.size(18.dp)); Text(addItem, Modifier.padding(start = 6.dp))
             }
-            OutlinedButton(onClick = { val l = editLine(header = true); lines.add(l); focusId = l.id }, shapes = ButtonDefaults.shapes()) {
+            OutlinedButton(onClick = { val l = editLine(header = true); added(l.id); lines.add(l); focusId = l.id }, shapes = ButtonDefaults.shapes()) {
                 Icon(Icons.Filled.Title, null, Modifier.size(18.dp)); Text(stringResource(R.string.add_section), Modifier.padding(start = 6.dp))
             }
         }
     }
 }
 
-@Suppress("unused")
-private fun Float.px() = roundToInt()
+/** Animates a row from where it was to where it is now, as LazyColumn's animateItem does for lists. */
+@Composable
+private fun Modifier.slideToPlace(enabled: Boolean): Modifier {
+    val scope = rememberCoroutineScope()
+    val spec = MaterialTheme.motionScheme.fastSpatialSpec<Float>()
+    val shift = remember { Animatable(0f) }
+    var last by remember { mutableStateOf<Float?>(null) }
+    return onPlaced { coords ->
+        val y = coords.positionInParent().y
+        val before = last
+        last = y
+        if (before != null && before != y && enabled) scope.launch {
+            shift.snapTo(shift.value + before - y)
+            shift.animateTo(0f, spec)
+        } else if (!enabled && shift.value != 0f) scope.launch { shift.snapTo(0f) }
+    }.graphicsLayer { translationY = shift.value }
+}

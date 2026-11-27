@@ -134,21 +134,25 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
         SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransition provides this) {
+        // The theme's springs, like every other animation in the app.
+        val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
+        val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
         NavHost(
             nav, startDestination = RecipesRoute,
-            // A new page fades in from 94% while the old one grows to 104%; going back reverses it. During
-            // predictive back the page stays solid, shrinks towards 90% with the finger and fades only at the end.
-            enterTransition = { fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 0.94f) },
-            exitTransition = { fadeOut(tween(400)) + scaleOut(tween(400), targetScale = 1.04f) },
+            // A new page fades in from 94% while the old one grows to 104%; going back reverses it.
+            enterTransition = { fadeIn(effects) + scaleIn(spatial, initialScale = 0.94f) },
+            exitTransition = { fadeOut(effects) + scaleOut(spatial, targetScale = 1.04f) },
             // Going back, the page underneath is already there in full (no fade), settling from 96%, while the
-            // page on top rounds its corners, follows the finger down to 90% and fades only at the very end.
-            popEnterTransition = { scaleIn(tween(400), initialScale = 0.96f) },
-            popExitTransition = { scaleOut(tween(400), targetScale = 0.9f) + fadeOut(tween(100, delayMillis = 300)) },
+            // page on top rounds its corners, follows the finger down to 90% and fades only at the very end. That
+            // late fade stays a delayed tween: a spring cannot wait, and predictive back needs the page solid until then.
+            popEnterTransition = { scaleIn(spatial, initialScale = 0.96f) },
+            popExitTransition = { scaleOut(spatial, targetScale = 0.9f) + fadeOut(tween(100, delayMillis = 300)) },
         ) {
             page<RecipesRoute> {
                 RecipesScreen(
                     vm = recipes,
                     open = { nav.navigate(DetailsRoute(it)) },
+                    edit = { nav.navigate(EditorRoute(id = it)) },
                     create = { nav.navigate(EditorRoute()) },
                     importUrl = { nav.navigate(EditorRoute(importUrl = it)) },
                     settings = { nav.navigate(SettingsRoute) },

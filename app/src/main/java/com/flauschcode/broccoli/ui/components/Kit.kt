@@ -43,6 +43,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.role
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -163,17 +165,64 @@ fun InfoRow(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
 @Composable
 fun TopLevelBar(
     onSettings: () -> Unit, modifier: Modifier = Modifier,
+    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surface,
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     Row(
-        modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).statusBarsPadding().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp).height(56.dp),
+        modifier.fillMaxWidth().background(color).statusBarsPadding().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp).height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = content)
         actions()
         IconButton(onClick = onSettings, shapes = IconButtonDefaults.shapes(), modifier = Modifier.padding(start = 4.dp)) {
             Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
+        }
+    }
+}
+
+/**
+ * A segmented row with its choices as a connected button group underneath, so picking one is a single tap
+ * instead of opening a dialog.
+ */
+@Composable
+fun SegChoice(
+    index: Int, count: Int, headline: String, options: List<String>, selected: Int, onSelect: (Int) -> Unit,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
+    SegBlock(index, count) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.heightIn(min = 40.dp)) {
+                if (leading != null) {
+                    Box(Modifier.padding(end = 16.dp)) {
+                        androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant) { leading() }
+                    }
+                }
+                Text(headline, style = MaterialTheme.typography.bodyLarge)
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(androidx.compose.material3.ButtonGroupDefaults.ConnectedSpaceBetween),
+            ) {
+                options.forEachIndexed { i, label ->
+                    androidx.compose.material3.ToggleButton(
+                        checked = i == selected,
+                        onCheckedChange = { if (i != selected) { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.SegmentTick); onSelect(i) } },
+                        shapes = when (i) {
+                            0 -> androidx.compose.material3.ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            options.lastIndex -> androidx.compose.material3.ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> androidx.compose.material3.ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        },
+                        // Unchosen buttons get a tonal fill, so they still read as buttons on the row's own surface.
+                        colors = androidx.compose.material3.ToggleButtonDefaults.colors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                        modifier = Modifier.weight(1f).semantics { role = androidx.compose.ui.semantics.Role.RadioButton },
+                    ) { Text(label, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) }
+                }
+            }
         }
     }
 }

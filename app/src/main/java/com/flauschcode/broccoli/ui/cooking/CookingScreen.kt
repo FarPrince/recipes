@@ -1,6 +1,18 @@
 package com.flauschcode.broccoli.ui.cooking
 
 import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.foundation.focusable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.flow.drop
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.graphics.graphicsLayer
@@ -106,8 +118,29 @@ fun CookingScreen(id: Long, close: () -> Unit) {
     val pager = rememberPagerState { pages.size.coerceAtLeast(1) }
     val startTimer = rememberTimerStarter()
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(id) { com.flauschcode.broccoli.ui.recipes.CookedLog.cooked(context, id) }
+    // A tick each time you land on a new step.
+    LaunchedEffect(pager) {
+        snapshotFlow { pager.currentPage }.drop(1).collect { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }
+    }
+    // Volume up and down turn the page, for when your hands are messy.
+    val keys = remember { FocusRequester() }
+    LaunchedEffect(Unit) { keys.requestFocus() }
+    fun turn(by: Int) = scope.launch { pager.animateScrollToPage((pager.currentPage + by).coerceIn(0, (pages.size - 1).coerceAtLeast(0))) }
 
     Scaffold(
+        modifier = Modifier
+            .focusRequester(keys)
+            .onPreviewKeyEvent { e ->
+                when (e.key) {
+                    Key.VolumeDown -> { if (e.type == KeyEventType.KeyDown) turn(1); true }
+                    Key.VolumeUp -> { if (e.type == KeyEventType.KeyDown) turn(-1); true }
+                    else -> false
+                }
+            }
+            .focusable(),
         topBar = {
             TopAppBar(
                 title = { Text(r.title, maxLines = 1) },
@@ -126,7 +159,8 @@ fun CookingScreen(id: Long, close: () -> Unit) {
                 return@Column
             }
             LinearWavyProgressIndicator(
-                progress = { (pager.currentPage + 1f) / pages.size },
+                // Follows your finger while you swipe between steps.
+                progress = { ((pager.currentPage + pager.currentPageOffsetFraction + 1f) / pages.size).coerceIn(0f, 1f) },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
             )
             HorizontalPager(pager, modifier = Modifier.weight(1f)) { index ->

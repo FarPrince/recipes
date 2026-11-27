@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.flauschcode.broccoli.ui.components.ConfirmButton
 import com.flauschcode.broccoli.ui.components.DismissButton
 import com.flauschcode.broccoli.ui.components.KitMenu
+import com.flauschcode.broccoli.ui.components.sharedTitle
 import com.flauschcode.broccoli.ui.components.KitMenuItem
 import com.flauschcode.broccoli.ui.components.SlideButton
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -91,6 +92,23 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ripple
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import android.content.Intent
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.flauschcode.broccoli.ui.components.LocalMessages
+import com.flauschcode.broccoli.ui.components.KitMenu
+import com.flauschcode.broccoli.ui.components.KitMenuItem
 import com.flauschcode.broccoli.R
 import com.flauschcode.broccoli.category.Category
 import com.flauschcode.broccoli.recipe.Recipe
@@ -102,7 +120,7 @@ import com.flauschcode.broccoli.ui.theme.CardShape
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit, importUrl: (String) -> Unit, settings: () -> Unit, editCategories: () -> Unit) {
+fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Unit, create: () -> Unit, importUrl: (String) -> Unit, settings: () -> Unit, editCategories: () -> Unit) {
     val filter by vm.filter.collectAsState()
     val recipes by vm.recipes.collectAsState()
     val categories by vm.categories.collectAsState()
@@ -112,12 +130,33 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
     val scrolledDown by remember { derivedStateOf { grid.firstVisibleItemIndex >= 4 } }
     val filtered = filter.query.isNotBlank() || filter.category != vm.all
     val scope = rememberCoroutineScope()
+    val sort by vm.sort.collectAsState()
+    var sortMenu by remember { mutableStateOf(false) }
+    var cardMenu by remember { mutableStateOf<Long?>(null) }
+    val context = LocalContext.current
+    val messages = LocalMessages.current
+    val haptics = LocalHapticFeedback.current
+    // The bars take on a container tint once cards are scrolling underneath them.
+    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<androidx.compose.ui.graphics.Color>()
+    val topColor by animateColorAsState(if (grid.canScrollBackward) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface, effects, label = "top")
+    val bottomColor by animateColorAsState(if (grid.canScrollForward) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface, effects, label = "bottom")
 
     Scaffold(
         topBar = {
             TopLevelBar(
                 onSettings = settings,
+                color = topColor,
                 actions = {
+                    Box {
+                        IconButton(onClick = { sortMenu = true }, shapes = IconButtonDefaults.shapes()) {
+                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort))
+                        }
+                        KitMenu(expanded = sortMenu, onDismiss = { sortMenu = false }) {
+                            listOf(RecipeSort.TITLE to R.string.sort_title, RecipeSort.NEWEST to R.string.sort_newest, RecipeSort.COOKED to R.string.sort_cooked).forEach { (order, label) ->
+                                KitMenuItem(stringResource(label), selected = sort == order, onClick = { sortMenu = false; vm.setSort(order) })
+                            }
+                        }
+                    }
                     IconButton(onClick = { importing = true }, shapes = IconButtonDefaults.shapes()) {
                         Icon(Icons.Filled.Link, contentDescription = stringResource(R.string.import_from_web))
                     }
@@ -131,7 +170,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
         },
         bottomBar = {
             // Pinned to the bottom, on the page's own surface; the grid scrolls under it and it rides up with the keyboard.
-            Column(Modifier.background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).bottomBarOf(BottomBarPage.RECIPES)) {
+            Column(Modifier.background(bottomColor).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).bottomBarOf(BottomBarPage.RECIPES)) {
                 FilterRow(vm, filter, categories, editCategories)
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     SlideButton(
@@ -162,10 +201,36 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
                 list.isEmpty() -> item(span = StaggeredGridItemSpan.FullLine) {
                     val nothingAtAll = filter.query.isBlank() && filter.category == vm.all
                     if (nothingAtAll) EmptyState(Icons.Outlined.Restaurant, stringResource(R.string.no_recipes_yet), stringResource(R.string.create_first_recipe))
-                    else EmptyState(Icons.Outlined.Restaurant, stringResource(R.string.no_recipes_found), stringResource(R.string.no_recipes_found_hint))
+                    else EmptyState(
+                        Icons.Outlined.Restaurant, stringResource(R.string.no_recipes_found), stringResource(R.string.no_recipes_found_hint),
+                        action = { FilledTonalButton(onClick = vm::clear, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.clear_filters)) } },
+                    )
                 }
                 else -> items(list, key = { it.recipeId }) { recipe ->
-                    RecipeCard(recipe, vm.images, onClick = { open(recipe.recipeId) }, modifier = Modifier.animateItem())
+                    Box(Modifier.animateItem()) {
+                        RecipeCard(
+                            recipe, vm.images, onClick = { open(recipe.recipeId) },
+                            onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); cardMenu = recipe.recipeId },
+                        )
+                        // Long-press a card for its quick actions.
+                        KitMenu(expanded = cardMenu == recipe.recipeId, onDismiss = { cardMenu = null }) {
+                            KitMenuItem(
+                                stringResource(if (recipe.isFavorite) R.string.remove_from_favorite_action else R.string.mark_as_favorite_action),
+                                icon = if (recipe.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                                onClick = { cardMenu = null; vm.toggleFavorite(recipe) },
+                            )
+                            KitMenuItem(stringResource(R.string.edit_action), icon = Icons.Filled.Edit, onClick = { cardMenu = null; edit(recipe.recipeId) })
+                            KitMenuItem(stringResource(R.string.share_action), icon = Icons.Filled.Share, onClick = {
+                                cardMenu = null; context.startActivity(Intent.createChooser(vm.shareText(recipe), null))
+                            })
+                            KitMenuItem(stringResource(R.string.delete_action), icon = Icons.Filled.Delete, destructive = true, onClick = {
+                                cardMenu = null
+                                vm.deleteWithUndo(recipe) { undo, commit ->
+                                    messages.undoable(context.getString(R.string.recipe_deleted_message), context.getString(R.string.undo), undo, commit)
+                                }
+                            })
+                        }
+                    }
                 }
             }
         }
@@ -226,13 +291,16 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
 
 /** A card that is only as tall as what it shows: the photo (if any), name, time, categories and description. */
 @Composable
-fun RecipeCard(recipe: Recipe, images: RecipeImageService, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun RecipeCard(recipe: Recipe, images: RecipeImageService, onClick: () -> Unit, modifier: Modifier = Modifier, onLongClick: (() -> Unit)? = null) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val squash by animateFloatAsState(if (pressed) 0.97f else 1f, MaterialTheme.motionScheme.fastSpatialSpec(), label = "press")
     Card(
-        onClick = onClick, shape = CardShape, interactionSource = interaction,
-        modifier = modifier.graphicsLayer { scaleX = squash; scaleY = squash },
+        shape = CardShape,
+        modifier = modifier
+            .graphicsLayer { scaleX = squash; scaleY = squash }
+            .clip(CardShape)
+            .combinedClickable(interactionSource = interaction, indication = ripple(), onClick = onClick, onLongClick = onLongClick),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
     ) {
         val hasImage = recipe.imageName.isNotEmpty()
@@ -244,7 +312,10 @@ fun RecipeCard(recipe: Recipe, images: RecipeImageService, onClick: () -> Unit, 
         }
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.Top) {
-                Text(recipe.title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(
+                    recipe.title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).then(if (hasImage) Modifier else Modifier.sharedTitle(recipe.recipeId, joinWhenEntering = false)),
+                )
                 if (!hasImage && recipe.isFavorite) FavoriteBadge(Modifier.padding(start = 6.dp))
             }
             if (recipe.preparationTime.isNotBlank()) {
@@ -291,7 +362,10 @@ fun RecipeImage(imageName: String, images: RecipeImageService, modifier: Modifie
         }
     } else {
         val file = remember(imageName) { images.findImage(imageName) }
-        AsyncImage(model = file, contentDescription = stringResource(R.string.recipe_photo_accessibility), contentScale = ContentScale.Crop, modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest))
+        val context = LocalContext.current
+        // Photos fade in rather than pop in once loaded.
+        val request = remember(file) { ImageRequest.Builder(context).data(file).crossfade(true).build() }
+        AsyncImage(model = request, contentDescription = stringResource(R.string.recipe_photo_accessibility), contentScale = ContentScale.Crop, modifier = modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest))
     }
 }
 

@@ -51,6 +51,7 @@ import com.flauschcode.broccoli.ui.components.SectionTitle
 import com.flauschcode.broccoli.ui.components.SegItem
 import com.flauschcode.broccoli.ui.graph
 import com.flauschcode.broccoli.ui.theme.ThemeMode
+import com.flauschcode.broccoli.ui.components.SegChoice
 import com.flauschcode.broccoli.ui.theme.ThemePrefs
 
 @Composable
@@ -80,17 +81,33 @@ fun SettingsScreen(back: () -> Unit, backup: () -> Unit) {
     var themeMode by rememberPreference(ThemePrefs.MODE) { ThemeMode.of(it.getString(ThemePrefs.MODE, null)) }
     var dynamic by rememberPreference(ThemePrefs.DYNAMIC) { it.getBoolean(ThemePrefs.DYNAMIC, true) }
     var pureBlack by rememberPreference(ThemePrefs.PURE_BLACK) { it.getBoolean(ThemePrefs.PURE_BLACK, false) }
-    var dialog by remember { mutableStateOf<String?>(null) }
 
-    val themeLabels = listOf(stringResource(R.string.system_default), stringResource(R.string.light), stringResource(R.string.dark))
+    val themeLabels = listOf(stringResource(R.string.theme_system), stringResource(R.string.light), stringResource(R.string.dark))
 
     SettingsScaffold(stringResource(R.string.settings), back) {
         item { SectionTitle(stringResource(R.string.general_settings)) }
         item {
-            val current = preferredOptions.firstOrNull { it.categoryId.toString() == preferred } ?: preferredOptions[0]
-            SegItem(0, 4, stringResource(R.string.preferred_category), supporting = current.name, leading = { Icon(Icons.Outlined.Category, null) }, onClick = { dialog = "preferred" })
+            SegChoice(
+                0, 4, stringResource(R.string.preferred_category), preferredOptions.map { it.name.trim() },
+                preferredOptions.indexOfFirst { it.categoryId.toString() == preferred }.coerceAtLeast(0),
+                onSelect = { i -> prefs.edit { putString("preferred-category", preferredOptions[i].categoryId.toString()) }; preferred = preferredOptions[i].categoryId.toString() },
+                leading = { Icon(Icons.Outlined.Category, null) },
+            )
         }
-        item { SegItem(1, 4, stringResource(R.string.design), supporting = themeLabels[ThemeMode.entries.indexOf(themeMode)], leading = { Icon(Icons.Outlined.BrightnessMedium, null) }, onClick = { dialog = "theme" }) }
+        item {
+            SegChoice(
+                1, 4, stringResource(R.string.design), themeLabels, ThemeMode.entries.indexOf(themeMode),
+                onSelect = { i ->
+                    val mode = ThemeMode.entries[i]
+                    prefs.edit { putString(ThemePrefs.MODE, mode.value) }
+                    themeMode = mode
+                    AppCompatDelegate.setDefaultNightMode(
+                        when (mode) { ThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO; ThemeMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES; else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM },
+                    )
+                },
+                leading = { Icon(Icons.Outlined.BrightnessMedium, null) },
+            )
+        }
         item {
             SegSwitch(
                 2, 4, stringResource(R.string.dynamic_color), supporting = stringResource(if (Build.VERSION.SDK_INT >= 31) R.string.dynamic_color_summary else R.string.dynamic_color_unavailable),
@@ -111,27 +128,5 @@ fun SettingsScreen(back: () -> Unit, backup: () -> Unit) {
         item { SectionTitle(stringResource(R.string.data)) }
         item { SegItem(0, 1, stringResource(R.string.backup_and_restore), supporting = stringResource(R.string.backup_settings_summary), leading = { Icon(Icons.Outlined.Backup, null) }, onClick = backup) }
 
-    }
-
-    when (dialog) {
-        "preferred" -> SingleChoiceDialog(
-            stringResource(R.string.preferred_category), preferredOptions.map { it.name },
-            preferredOptions.indexOfFirst { it.categoryId.toString() == preferred }.coerceAtLeast(0),
-            onPick = { i -> prefs.edit { putString("preferred-category", preferredOptions[i].categoryId.toString()) }; preferred = preferredOptions[i].categoryId.toString(); dialog = null },
-            onDismiss = { dialog = null },
-        )
-        "theme" -> SingleChoiceDialog(
-            stringResource(R.string.design), themeLabels, ThemeMode.entries.indexOf(themeMode),
-            onPick = { i ->
-                val mode = ThemeMode.entries[i]
-                prefs.edit { putString(ThemePrefs.MODE, mode.value) }
-                themeMode = mode
-                AppCompatDelegate.setDefaultNightMode(
-                    when (mode) { ThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO; ThemeMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES; else -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM },
-                )
-                dialog = null
-            },
-            onDismiss = { dialog = null },
-        )
     }
 }

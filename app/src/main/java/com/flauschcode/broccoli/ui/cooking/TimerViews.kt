@@ -1,5 +1,15 @@
 package com.flauschcode.broccoli.ui.cooking
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import android.Manifest
 import android.os.Build
 import android.os.SystemClock
@@ -59,9 +69,11 @@ import kotlinx.coroutines.delay
 @Composable
 fun rememberTimerStarter(): (label: String, seconds: Long) -> Unit {
     val context = LocalContext.current
+    val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     return remember(context) {
         { label, seconds ->
+            haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.Confirm)
             if (Build.VERSION.SDK_INT >= 33) permission.launch(Manifest.permission.POST_NOTIFICATIONS)
             CookingTimers.start(context, label, seconds)
         }
@@ -88,17 +100,35 @@ fun StepTimerChips(text: String, label: String, start: (String, Long) -> Unit, m
 /** The running timers, side by side, shown on every page of the cooking assistant. */
 @Composable
 fun TimersPanel(modifier: Modifier = Modifier) {
-    val timers by CookingTimers.timers.collectAsState()
-    if (timers.isEmpty()) return
-    var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
-    LaunchedEffect(timers.isNotEmpty()) { while (true) { now = SystemClock.elapsedRealtime(); delay(200) } }
-    val single = timers.size == 1
-    val width = (LocalConfiguration.current.screenWidthDp - 48).coerceAtMost(420).dp
-    Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    val live by CookingTimers.timers.collectAsState()
+    // The panel opens and closes rather than popping in and pushing the step text; while it closes it keeps the last timers.
+    var shown by remember { mutableStateOf(live) }
+    if (live.isNotEmpty()) shown = live
+    val motion = MaterialTheme.motionScheme
+    AnimatedVisibility(
+        live.isNotEmpty(), modifier = modifier,
+        enter = expandVertically(motion.defaultSpatialSpec()) + fadeIn(motion.defaultEffectsSpec()),
+        exit = shrinkVertically(motion.fastSpatialSpec()) + fadeOut(motion.fastEffectsSpec()),
     ) {
-        timers.forEach { t -> TimerCard(t, now, if (single) Modifier.width(width + 16.dp) else Modifier.width(width * 0.85f)) }
+        val timers = shown
+        var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+        LaunchedEffect(Unit) { while (true) { now = SystemClock.elapsedRealtime(); delay(200) } }
+        val single = timers.size == 1
+        val width = (LocalConfiguration.current.screenWidthDp - 48).coerceAtMost(420).dp
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            timers.forEach { t ->
+                key(t.id) {
+                    // A timer started while others run grows in beside them.
+                    val appear = remember { MutableTransitionState(false).apply { targetState = true } }
+                    AnimatedVisibility(appear, enter = scaleIn(motion.fastSpatialSpec(), initialScale = 0.8f) + fadeIn(motion.fastEffectsSpec())) {
+                        TimerCard(t, now, if (single) Modifier.width(width + 16.dp) else Modifier.width(width * 0.85f))
+                    }
+                }
+            }
+        }
     }
 }
 

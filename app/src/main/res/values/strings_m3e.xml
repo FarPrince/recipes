@@ -17,6 +17,10 @@
     <string name="section_name">Section name</string>
     <string name="remove_line">Remove line</string>
     <string name="line_removed">Line removed</string>
+    <string name="sort">Sort</string>
+    <string name="sort_title">A–Z</string>
+    <string name="sort_newest">Newest first</string>
+    <string name="sort_cooked">Recently cooked</string>
     <string name="section_removed">Section removed</string>
     <string name="add_section">Section</string>
     <string name="edit_recipe">Edit recipe</string>
@@ -32,6 +36,8 @@
     <string name="next">Next</string>
     <string name="done">Done</string>
     <string name="step_of">Step %1$d of %2$d</string>
+    <string name="step_n">Step %1$d</string>
+    <string name="theme_system">System</string>
     <string name="dynamic_color">Wallpaper colours</string>
     <string name="dynamic_color_summary">Use the colours of your wallpaper</string>
     <string name="dynamic_color_unavailable">Needs Android 12 or newer</string>

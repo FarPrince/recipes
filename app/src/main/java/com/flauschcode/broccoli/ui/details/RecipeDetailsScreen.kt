@@ -11,6 +11,7 @@ import com.flauschcode.broccoli.ui.components.KitMenu
 import com.flauschcode.broccoli.ui.components.KitMenuItem
 import com.flauschcode.broccoli.ui.components.LocalMessages
 import com.flauschcode.broccoli.ui.components.sharedPhoto
+import com.flauschcode.broccoli.ui.components.sharedTitle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
@@ -125,6 +126,14 @@ import com.flauschcode.broccoli.ui.graphViewModel
 import com.flauschcode.broccoli.ui.recipes.RecipeImage
 import com.flauschcode.broccoli.ui.theme.Corner
 import kotlinx.coroutines.launch
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.unit.IntOffset
+import com.flauschcode.broccoli.ui.cooking.StepTimerChips
+import com.flauschcode.broccoli.ui.cooking.rememberTimerStarter
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -173,6 +182,8 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
             }
         }
     }
+    val startTimer = rememberTimerStarter()
+    val toolbarHaptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val topInset = WindowInsets.statusBars.getTop(density) + with(density) { 64.dp.roundToPx() }
 
@@ -188,17 +199,22 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
             LazyColumn(state = list, contentPadding = PaddingValues(bottom = 120.dp), modifier = Modifier.fillMaxSize().nestedScroll(foldOnScroll)) {
                 itemsIndexed(blocks, key = { i, b -> b.key ?: "b$i" }) { _, block ->
                     when (block) {
-                        Block.Photo -> RecipeImage(
-                            r.imageName, vm.images,
-                            Modifier.fillMaxWidth().aspectRatio(4f / 3f).sharedPhoto(r.recipeId).clip(RoundedCornerShape(bottomStart = Corner.xl, bottomEnd = Corner.xl)),
-                        )
+                        // The photo scrolls at half speed inside its own rounded slot, so the page slides up over it.
+                        Block.Photo -> Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(bottomStart = Corner.xl, bottomEnd = Corner.xl))) {
+                            RecipeImage(
+                                r.imageName, vm.images,
+                                Modifier
+                                    .graphicsLayer { if (list.firstVisibleItemIndex == 0) translationY = list.firstVisibleItemScrollOffset / 2f }
+                                    .fillMaxSize().sharedPhoto(r.recipeId),
+                            )
+                        }
                         Block.NoPhoto -> Spacer(Modifier.statusBarsPadding().height(56.dp))
                         Block.Header -> Header(r, hashtag, category)
                         is Block.IngredientsTitle -> IngredientsTitle(r, vm, scale) { scale = it }
                         is Block.DirectionsTitle -> SectionTitle(stringResource(R.string.directions), Modifier.padding(horizontal = 20.dp).padding(top = 12.dp))
                         is Block.Sub -> SubHeader(block.title)
                         is Block.IngredientRow -> IngredientRow(block, r.recipeId, vm, scale)
-                        is Block.StepRow -> StepRow(block)
+                        is Block.StepRow -> StepRow(block) { label, seconds -> startTimer("${r.title.trim()} · $label", seconds) }
                         is Block.TextBlock ->
                             if (block.title == R.string.nutritional_values) NutritionSection(block.text, vm.baseServings(r)?.let { it.quantity * scale }, hashtag)
                             else TextSection(stringResource(block.title), block.text, hashtag)
@@ -268,7 +284,9 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                     }
                 }
                 IconButton(shapes = IconButtonDefaults.shapes(), onClick = edit) { Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit_action)) }
-                IconToggleButton(shapes = IconButtonDefaults.toggleableShapes(), checked = r.isFavorite, onCheckedChange = { vm.toggleFavorite() }) {
+                IconToggleButton(shapes = IconButtonDefaults.toggleableShapes(), checked = r.isFavorite, onCheckedChange = {
+                    toolbarHaptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff); vm.toggleFavorite()
+                }) {
                     Icon(
                         if (r.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
                         contentDescription = stringResource(if (r.isFavorite) R.string.remove_from_favorite_action else R.string.mark_as_favorite_action),
@@ -298,7 +316,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
 private fun Header(r: Recipe, hashtag: (String) -> Unit, category: (Category) -> Unit) {
     val context = LocalContext.current
     Column(Modifier.padding(horizontal = 20.dp).padding(top = 20.dp)) {
-        Text(r.title, style = MaterialTheme.typography.headlineMediumEmphasized)
+        Text(r.title, style = MaterialTheme.typography.headlineMediumEmphasized, modifier = if (r.imageName.isEmpty()) Modifier.sharedTitle(r.recipeId) else Modifier)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             if (r.servings.isNotBlank()) InfoPill(Icons.Outlined.People, r.servings, Modifier.align(Alignment.CenterVertically))
             if (r.preparationTime.isNotBlank()) InfoPill(Icons.Outlined.Schedule, r.preparationTime, Modifier.align(Alignment.CenterVertically))
@@ -362,19 +380,36 @@ private fun blocksFor(r: Recipe, labels: Labels): List<Block> = buildList {
 
 @Composable
 private fun IngredientsTitle(r: Recipe, vm: RecipeDetailsViewModel, scale: Float, setScale: (Float) -> Unit) {
+    val haptics = LocalHapticFeedback.current
     Row(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         SectionTitle(stringResource(R.string.ingredients), Modifier.weight(1f))
         val base = vm.baseServings(r)
         if (base != null) {
-            val servings = (base.quantity * scale).let { if (it % 1f == 0f) it.toInt().toString() else "%.1f".format(it) }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(top = 12.dp)) {
                 FilledTonalIconButton(
-                    onClick = { val n = (base.quantity * scale).toInt() - 1; if (n >= 1) setScale(n.toFloat() / base.quantity) },
+                    onClick = { val n = (base.quantity * scale).toInt() - 1; if (n >= 1) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); setScale(n.toFloat() / base.quantity) } },
                     shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(48.dp),
                 ) { Icon(Icons.Filled.Remove, stringResource(R.string.fewer_servings)) }
-                Text(servings, style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.widthIn(min = 28.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                // The number rolls up for more servings and down for fewer.
+                val spatial = MaterialTheme.motionScheme.fastSpatialSpec<IntOffset>()
+                val effects = MaterialTheme.motionScheme.fastEffectsSpec<Float>()
+                AnimatedContent(
+                    targetState = base.quantity * scale,
+                    transitionSpec = {
+                        val up = targetState > initialState
+                        (slideInVertically(spatial) { if (up) it else -it } + fadeIn(effects)) togetherWith
+                            (slideOutVertically(spatial) { if (up) -it else it } + fadeOut(effects))
+                    },
+                    contentAlignment = Alignment.Center, label = "servings",
+                ) { n ->
+                    Text(
+                        if (n % 1f == 0f) n.toInt().toString() else "%.1f".format(n),
+                        style = MaterialTheme.typography.titleMediumEmphasized, modifier = Modifier.widthIn(min = 28.dp),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
                 FilledTonalIconButton(
-                    onClick = { val n = (base.quantity * scale).toInt() + 1; setScale(n.toFloat() / base.quantity) },
+                    onClick = { val n = (base.quantity * scale).toInt() + 1; haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); setScale(n.toFloat() / base.quantity) },
                     shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(48.dp),
                 ) { Icon(Icons.Filled.Add, stringResource(R.string.more_servings)) }
             }
@@ -399,28 +434,34 @@ private fun IngredientRow(block: Block.IngredientRow, recipeId: Long, vm: Recipe
             verticalAlignment = Alignment.CenterVertically,
         ) {
             val quantity = if (scale != 1f && ingredient.quantity.isNotEmpty()) vm.scaler.from(ingredient.quantity, scale) else ingredient.quantity
-            Text(
-                buildAnnotatedString {
-                    if (quantity.isNotBlank()) {
-                        pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold)); append(quantity.trim()); pop(); append(" ")
-                    }
-                    append(ingredient.text.trim())
-                },
-                style = MaterialTheme.typography.bodyLarge.copy(textDecoration = if (ticked) TextDecoration.LineThrough else null),
-                modifier = Modifier.weight(1f),
-            )
+            // Scaled amounts crossfade when the servings change.
+            Crossfade(quantity, Modifier.weight(1f), MaterialTheme.motionScheme.defaultEffectsSpec(), label = "quantity") { q ->
+                Text(
+                    buildAnnotatedString {
+                        if (q.isNotBlank()) {
+                            pushStyle(SpanStyle(fontWeight = FontWeight.SemiBold)); append(q.trim()); pop(); append(" ")
+                        }
+                        append(ingredient.text.trim())
+                    },
+                    style = MaterialTheme.typography.bodyLarge.copy(textDecoration = if (ticked) TextDecoration.LineThrough else null),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun StepRow(block: Block.StepRow) {
+private fun StepRow(block: Block.StepRow, startTimer: (String, Long) -> Unit) {
     val step = block.step
     SegBlock(block.index, block.count, Modifier.padding(horizontal = 16.dp)) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
             ShapeBadge(step.position.toString(), stepShapes[(step.position - 1) % stepShapes.size])
             Spacer(Modifier.size(12.dp))
-            Text(step.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp))
+            Column {
+                Text(step.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp))
+                // A timer for every time the step mentions, as in cooking mode.
+                StepTimerChips(step.text, stringResource(R.string.step_n, step.position), startTimer, Modifier.padding(top = 8.dp))
+            }
         }
     }
 }

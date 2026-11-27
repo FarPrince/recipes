@@ -53,6 +53,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.LinearWavyProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import com.flauschcode.broccoli.ui.components.LocalMessages
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.documentfile.provider.DocumentFile
@@ -147,6 +152,8 @@ fun BackupScreen(back: () -> Unit) {
         },
     ) { padding ->
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = 32.dp), modifier = Modifier.fillMaxSize()) {
+            // Restoring and exporting show their progress here, without blocking the page.
+            if (vm.busy) item { LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
             item {
                 Surface(color = MaterialTheme.colorScheme.primaryContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(Corner.xl), modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -166,7 +173,13 @@ fun BackupScreen(back: () -> Unit) {
                             FilledTonalButton(onClick = { pickFolder.launch(null) }, shapes = ButtonDefaults.shapes()) {
                                 Icon(Icons.Outlined.Folder, null, Modifier.size(18.dp)); Text(stringResource(if (folder == null) R.string.choose_folder else R.string.change_folder), Modifier.padding(start = 6.dp))
                             }
-                            Button(onClick = vm::backUpNow, enabled = folder != null && !vm.busy, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.back_up_now)) }
+                            // While it works, the button holds a loading indicator instead of a dialog blocking the page.
+                            Button(onClick = vm::backUpNow, enabled = folder != null && !vm.busy, shapes = ButtonDefaults.shapes()) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(stringResource(R.string.back_up_now), Modifier.graphicsLayer { alpha = if (vm.busy) 0f else 1f })
+                                    if (vm.busy) LoadingIndicator(Modifier.size(28.dp))
+                                }
+                            }
                         }
                     }
                 }
@@ -199,9 +212,6 @@ fun BackupScreen(back: () -> Unit) {
         }
     }
 
-    if (vm.busy) AlertDialog(onDismissRequest = {}, confirmButton = {}, text = {
-        Row(verticalAlignment = Alignment.CenterVertically) { LoadingIndicator(Modifier.size(48.dp)); Text(stringResource(R.string.working), Modifier.padding(start = 16.dp)) }
-    })
 
     confirmRestore?.let { (uri, isFolder) ->
         AlertDialog(
@@ -214,20 +224,25 @@ fun BackupScreen(back: () -> Unit) {
         )
     }
 
-    vm.result?.let { r ->
+    // Success is a snackbar; only a failure stops you with a dialog.
+    val messages = LocalMessages.current
+    LaunchedEffect(vm.result) {
+        val r = vm.result ?: return@LaunchedEffect
+        val text = when (r) {
+            is BackupResult.BackedUp -> context.getString(R.string.backup_result, r.written, r.deleted, r.unchanged)
+            BackupResult.Exported -> context.getString(R.string.export_done)
+            is BackupResult.Restored -> context.getString(R.string.restore_result, r.summary.inserted, r.summary.updated, r.summary.skipped)
+            is BackupResult.Failed -> return@LaunchedEffect
+        }
+        vm.result = null
+        messages.show(text)
+    }
+
+    (vm.result as? BackupResult.Failed)?.let { r ->
         AlertDialog(
             onDismissRequest = { vm.result = null },
-            title = { Text(stringResource(if (r is BackupResult.Failed) R.string.something_went_wrong else R.string.done)) },
-            text = {
-                Text(
-                    when (r) {
-                        is BackupResult.BackedUp -> stringResource(R.string.backup_result, r.written, r.deleted, r.unchanged)
-                        BackupResult.Exported -> stringResource(R.string.export_done)
-                        is BackupResult.Restored -> stringResource(R.string.restore_result, r.summary.inserted, r.summary.updated, r.summary.skipped)
-                        is BackupResult.Failed -> r.message
-                    },
-                )
-            },
+            title = { Text(stringResource(R.string.something_went_wrong)) },
+            text = { Text(r.message) },
             confirmButton = { ConfirmButton(stringResource(android.R.string.ok), onClick = { vm.result = null }) },
         )
     }

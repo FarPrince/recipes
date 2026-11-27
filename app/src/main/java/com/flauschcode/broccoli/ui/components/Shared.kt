@@ -25,3 +25,24 @@ fun Modifier.sharedPhoto(recipeId: Long, joinWhenEntering: Boolean = true): Modi
     }
     return with(shared) { this@sharedPhoto.sharedElement(rememberSharedContentState("photo-$recipeId"), scope) }
 }
+
+/**
+ * For a recipe without a photo, its title flies from the card into the page header instead, scaling between the
+ * two text sizes. Like [sharedPhoto], the card does not take part when going back.
+ */
+@OptIn(ExperimentalSharedTransitionApi::class)
+@Composable
+fun Modifier.sharedTitle(recipeId: Long, joinWhenEntering: Boolean = true): Modifier {
+    val shared = LocalSharedTransition.current ?: return this
+    val scope = LocalNavAnimatedScope.current ?: return this
+    if (!joinWhenEntering) {
+        val t = scope.transition
+        if (t.targetState == androidx.compose.animation.EnterExitState.Visible && t.currentState != androidx.compose.animation.EnterExitState.Visible) return this
+    }
+    return with(shared) {
+        this@sharedTitle.sharedBounds(
+            rememberSharedContentState("title-$recipeId"), scope,
+            resizeMode = SharedTransitionScope.ResizeMode.scaleToBounds(androidx.compose.ui.layout.ContentScale.Fit, androidx.compose.ui.Alignment.TopStart),
+        )
+    }
+}

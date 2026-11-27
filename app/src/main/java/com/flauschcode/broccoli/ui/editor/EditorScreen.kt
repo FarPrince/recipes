@@ -78,6 +78,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.flauschcode.broccoli.R
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.input.pointer.pointerInput
 import com.flauschcode.broccoli.ui.components.BottomBarPage
 import com.flauschcode.broccoli.ui.components.bottomBarOf
 import com.flauschcode.broccoli.ui.EditorRoute
@@ -158,11 +165,16 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
                         else Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             RecipeImage("", vm.images, Modifier.fillMaxSize())
                         }
-                        Icon(
-                            Icons.Outlined.AddAPhoto, contentDescription = stringResource(R.string.change_photo),
-                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).size(28.dp),
-                        )
+                        // On a tonal disc, so it shows on dark photos as well as on the empty slot.
+                        Surface(
+                            shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).size(48.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.AddAPhoto, contentDescription = stringResource(R.string.change_photo), Modifier.size(24.dp))
+                            }
+                        }
                     KitMenu(expanded = photoMenu, onDismiss = { photoMenu = false }) {
                         KitMenuItem(stringResource(R.string.take_photo), icon = Icons.Filled.CameraAlt, onClick = {
                             photoMenu = false
@@ -220,8 +232,13 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
                 Field(vm.notes, { vm.notes = it }, R.string.notes)
             }
 
-            if (vm.loading) {
-                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            // While importing, a solid page covers the empty form and takes every tap.
+            AnimatedVisibility(vm.loading, enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()), exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec())) {
+                Column(
+                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
+                        .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
+                ) {
                     LoadingIndicator(Modifier.size(96.dp))
                     if (route.importUrl != null) Text(stringResource(R.string.importing), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
                 }
