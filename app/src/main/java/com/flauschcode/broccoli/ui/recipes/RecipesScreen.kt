@@ -94,6 +94,8 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.draw.shadow
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.combinedClickable
@@ -141,11 +143,9 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
     val haptics = LocalHapticFeedback.current
     // The bars take on a container tint once cards are scrolling underneath them.
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<androidx.compose.ui.graphics.Color>()
-    // A clear container tint plus a soft shadow on the edge that cards pass under (surfaceContainer alone was too faint to notice).
+    // The top bar takes a clear container tint plus a soft shadow once cards pass under it (surfaceContainer alone was too faint to notice).
     val topColor by animateColorAsState(if (grid.canScrollBackward) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface, effects, label = "top")
-    val bottomColor by animateColorAsState(if (grid.canScrollForward) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface, effects, label = "bottom")
     val topShadow by animateDpAsState(if (grid.canScrollBackward) 3.dp else 0.dp, label = "topShadow")
-    val bottomShadow by animateDpAsState(if (grid.canScrollForward) 3.dp else 0.dp, label = "bottomShadow")
 
     Scaffold(
         topBar = {
@@ -176,20 +176,29 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
             }
         },
         bottomBar = {
-            // Pinned to the bottom, on the page's own surface; the grid scrolls under it and it rides up with the keyboard.
-            Column(Modifier.shadow(bottomShadow, RectangleShape, clip = false).background(bottomColor).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).bottomBarOf(BottomBarPage.RECIPES)) {
-                FilterRow(vm, filter, categories, editCategories)
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SlideButton(
-                        scrolledDown, Icons.Filled.ArrowUpward, stringResource(R.string.scroll_to_top),
-                        onClick = { scope.launch { grid.animateScrollToItem(0) } },
-                    )
-                    SlideButton(filtered, Icons.Filled.Close, stringResource(R.string.clear_filters), onClick = vm::clear)
-                    SearchPill(
-                        value = filter.query, onValueChange = vm::setQuery,
-                        placeholder = stringResource(R.string.search_in, filter.category.name.trim()),
-                        modifier = Modifier.weight(1f),
-                    )
+            // A floating bar with rounded corners, above the navigation bar; the grid scrolls under and around it,
+            // and it rides up with the keyboard.
+            Box(Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).padding(start = 12.dp, end = 12.dp, bottom = 12.dp).bottomBarOf(BottomBarPage.RECIPES)) {
+                Surface(
+                    shape = RoundedCornerShape(36.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+                    shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(Modifier.padding(top = 4.dp)) {
+                        FilterRow(vm, filter, categories, editCategories)
+                        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            SlideButton(
+                                scrolledDown, Icons.Filled.ArrowUpward, stringResource(R.string.scroll_to_top),
+                                onClick = { scope.launch { grid.animateScrollToItem(0) } },
+                            )
+                            SlideButton(filtered, Icons.Filled.Close, stringResource(R.string.clear_filters), onClick = vm::clear)
+                            SearchPill(
+                                value = filter.query, onValueChange = vm::setQuery,
+                                placeholder = stringResource(R.string.search_in, filter.category.name.trim()),
+                                container = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
                 }
             }
         },

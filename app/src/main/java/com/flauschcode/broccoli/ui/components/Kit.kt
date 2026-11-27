@@ -55,8 +55,7 @@ import com.flauschcode.broccoli.ui.theme.segShape
 
 /** The search field: a filled pill with no underline. */
 @Composable
-fun SearchPill(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier) {
-    val container = MaterialTheme.colorScheme.surfaceContainerHigh
+fun SearchPill(value: String, onValueChange: (String) -> Unit, placeholder: String, modifier: Modifier = Modifier, container: Color = MaterialTheme.colorScheme.surfaceContainerHigh) {
     TextField(
         value = value, onValueChange = onValueChange, singleLine = true,
         placeholder = { Text(placeholder, maxLines = 1, overflow = TextOverflow.Ellipsis) },

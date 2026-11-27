@@ -79,7 +79,6 @@ import com.flauschcode.broccoli.ui.recipes.RecipesScreen
 import com.flauschcode.broccoli.ui.recipes.RecipesViewModel
 import com.flauschcode.broccoli.ui.settings.BackupScreen
 import com.flauschcode.broccoli.ui.settings.SettingsScreen
-import com.flauschcode.broccoli.ui.settings.SelfTestScreen
 import com.flauschcode.broccoli.ui.theme.BroccoliTheme
 
 class MainActivity : ComponentActivity() {
@@ -191,10 +190,8 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                 SettingsScreen(
                     back = { nav.popBackStack() },
                     backup = { nav.navigate(BackupRoute) },
-                    selfTest = { nav.navigate(SelfTestRoute) },
                 )
             }
-            page<SelfTestRoute> { SelfTestScreen(back = { nav.popBackStack() }) }
             page<BackupRoute> { BackupScreen(back = { nav.popBackStack() }) }
         }
         }

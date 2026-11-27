@@ -27,7 +27,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeFlexibleTopAppBar
+import com.flauschcode.broccoli.ui.components.MovingTitleBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -52,20 +52,15 @@ import com.flauschcode.broccoli.ui.components.SegItem
 import com.flauschcode.broccoli.ui.graph
 import com.flauschcode.broccoli.ui.theme.ThemeMode
 import com.flauschcode.broccoli.ui.components.SegChoice
-import androidx.compose.material.icons.outlined.FactCheck
 import com.flauschcode.broccoli.ui.theme.ThemePrefs
 
 @Composable
-internal fun SettingsScaffold(title: String, back: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+private fun SettingsScaffold(title: String, back: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            LargeFlexibleTopAppBar(
-                title = { Text(title) },
-                navigationIcon = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-                scrollBehavior = scroll,
-            )
+            MovingTitleBar(title, scroll, navigationIcon = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } })
         },
     ) { padding ->
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp), modifier = Modifier.fillMaxSize(), content = content)
@@ -73,7 +68,7 @@ internal fun SettingsScaffold(title: String, back: () -> Unit, content: androidx
 }
 
 @Composable
-fun SettingsScreen(back: () -> Unit, backup: () -> Unit, selfTest: () -> Unit) {
+fun SettingsScreen(back: () -> Unit, backup: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { PreferenceManager.getDefaultSharedPreferences(context) }
     val categories = context.graph.categoryRepository()
@@ -127,8 +122,7 @@ fun SettingsScreen(back: () -> Unit, backup: () -> Unit, selfTest: () -> Unit) {
 
 
         item { SectionTitle(stringResource(R.string.data)) }
-        item { SegItem(0, 2, stringResource(R.string.backup_and_restore), supporting = stringResource(R.string.backup_settings_summary), leading = { Icon(Icons.Outlined.Backup, null) }, onClick = backup) }
-        item { SegItem(1, 2, stringResource(R.string.self_test), supporting = stringResource(R.string.self_test_summary), leading = { Icon(Icons.Outlined.FactCheck, null) }, onClick = selfTest) }
+        item { SegItem(0, 1, stringResource(R.string.backup_and_restore), supporting = stringResource(R.string.backup_settings_summary), leading = { Icon(Icons.Outlined.Backup, null) }, onClick = backup) }
 
     }
 }

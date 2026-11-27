@@ -2,6 +2,10 @@ package com.flauschcode.broccoli.ui.details
 
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.material3.Surface
@@ -172,7 +176,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
     val messages = LocalMessages.current
     // Once the photo and title have scrolled away, a bar fades in with the title and the section you are in.
     val barShown by remember { derivedStateOf { list.firstVisibleItemIndex >= 2 } }
-    val currentSection by remember(headings) { derivedStateOf { headings.lastOrNull { it.index <= list.firstVisibleItemIndex }?.value?.heading } }
+
     // The toolbar folds into the Cook button when you scroll down, and opens again when you scroll up or reach the top.
     var expandedByScroll by remember { mutableStateOf(true) }
     val atTop by remember { derivedStateOf { !list.canScrollBackward } }
@@ -189,6 +193,47 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
     val toolbarHaptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val topInset = WindowInsets.statusBars.getTop(density) + with(density) { 64.dp.roundToPx() }
+    var titleHeight by remember { mutableIntStateOf(1) }
+    val hasPhoto = r.imageName.isNotEmpty()
+    // How far the big title has passed under the bar, 0 to 1.
+    val titleRise by remember(density) {
+        derivedStateOf {
+            val header = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }
+            when {
+                header != null -> ((topInset - (header.offset + with(density) { 20.dp.toPx() })) / titleHeight).coerceIn(0f, 1f)
+                list.firstVisibleItemIndex > 1 -> 1f
+                else -> 0f
+            }
+        }
+    }
+    // How filled in the bar's background is: with a photo, once the page reaches the bar; without one, with the title.
+    val barFill by remember(density, hasPhoto) {
+        derivedStateOf {
+            val header = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }
+            if (!hasPhoto) (titleRise * 2f).coerceAtMost(1f)
+            else when {
+                header != null -> with(density) { (topInset + 24.dp.toPx() - header.offset) / 24.dp.toPx() }.coerceIn(0f, 1f)
+                list.firstVisibleItemIndex > 1 -> 1f
+                else -> 0f
+            }
+        }
+    }
+    // The section you are in, and the next heading while it rises to the bar's edge.
+    fun headingRise(index: Int): Float {
+        val item = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index } ?: return if (index < list.firstVisibleItemIndex) 1f else 0f
+        // Rolls in over the heading's own height as it rises to the bar, and is in place once it touches it.
+        return ((topInset + item.size - item.offset).toFloat() / item.size.coerceAtLeast(1)).coerceIn(0f, 1f)
+    }
+    val sections by remember(headings) {
+        derivedStateOf {
+            val current = headings.lastOrNull { headingRise(it.index) >= 1f }?.value?.heading
+            val incoming = headings.firstOrNull { headingRise(it.index).let { k -> k > 0f && k < 1f } }?.value?.heading
+            current to incoming
+        }
+    }
+    val sectionRise by remember(headings) {
+        derivedStateOf { headings.firstOrNull { headingRise(it.index).let { k -> k > 0f && k < 1f } }?.let { headingRise(it.index) } ?: 0f }
+    }
 
     val pdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
         if (uri != null) scope.launch {
@@ -212,7 +257,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                             )
                         }
                         Block.NoPhoto -> Spacer(Modifier.statusBarsPadding().height(56.dp))
-                        Block.Header -> Header(r, hashtag, category)
+                        Block.Header -> Header(r, hashtag, category) { titleHeight = it }
                         is Block.IngredientsTitle -> IngredientsTitle(r, vm, scale) { scale = it }
                         is Block.DirectionsTitle -> SectionTitle(stringResource(R.string.directions), Modifier.padding(horizontal = 20.dp).padding(top = 12.dp))
                         is Block.Sub -> SubHeader(block.title)
@@ -225,23 +270,39 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                 }
             }
 
-            val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-            AnimatedVisibility(!barShown, enter = fadeIn(effects), exit = fadeOut(effects)) {
-                FilledTonalIconButton(
-                    onClick = back, shapes = IconButtonDefaults.shapes(),
-                    modifier = Modifier.statusBarsPadding().padding(12.dp),
-                ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back)) }
-            }
-            AnimatedVisibility(barShown, enter = fadeIn(effects), exit = fadeOut(effects)) {
-                Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        Modifier.statusBarsPadding().height(64.dp).padding(horizontal = 4.dp).clickable(enabled = headings.size >= 2) { outline = true },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        IconButton(onClick = back, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-                        Column(Modifier.weight(1f).padding(start = 4.dp, end = 16.dp)) {
-                            Text(r.title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            currentSection?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            // The bar is tied to the scroll rather than faded in at a threshold: its background fills in as the page
+            // reaches it, the title rises into it as the big title passes beneath, and each section name rolls in as
+            // its heading slides under the bar's edge. The back button is the same button throughout, losing its
+            // floating circle as the bar fills in.
+            val barColor = MaterialTheme.colorScheme.surfaceContainer
+            val circleColor = MaterialTheme.colorScheme.secondaryContainer
+            Box(Modifier.fillMaxWidth().drawBehind { drawRect(barColor, alpha = barFill) }) {
+                Row(
+                    Modifier.statusBarsPadding().height(64.dp).clipToBounds().padding(horizontal = 8.dp)
+                        .clickable(enabled = barShown && headings.size >= 2) { outline = true },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(
+                        onClick = back, shapes = IconButtonDefaults.shapes(),
+                        modifier = Modifier.drawBehind { drawCircle(circleColor, radius = 20.dp.toPx(), alpha = 1f - barFill) },
+                    ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    Column(Modifier.weight(1f).padding(start = 4.dp, end = 16.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
+                        Text(
+                            r.title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.graphicsLayer { alpha = titleRise; translationY = (1f - titleRise) * size.height * 1.5f },
+                        )
+                        val (current, incoming) = sections
+                        if (current != null || incoming != null) Box(Modifier.clipToBounds()) {
+                            val style = MaterialTheme.typography.labelMedium
+                            val color = MaterialTheme.colorScheme.primary
+                            Text(
+                                current.orEmpty(), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.graphicsLayer { val k = if (incoming != null) sectionRise else 0f; alpha = 1f - k; translationY = -k * size.height },
+                            )
+                            if (incoming != null) Text(
+                                incoming, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.graphicsLayer { alpha = sectionRise; translationY = (1f - sectionRise) * size.height },
+                            )
                         }
                     }
                 }
@@ -357,10 +418,10 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Header(r: Recipe, hashtag: (String) -> Unit, category: (Category) -> Unit) {
+private fun Header(r: Recipe, hashtag: (String) -> Unit, category: (Category) -> Unit, onTitleHeight: (Int) -> Unit) {
     val context = LocalContext.current
     Column(Modifier.padding(horizontal = 20.dp).padding(top = 20.dp)) {
-        Text(r.title, style = MaterialTheme.typography.headlineMediumEmphasized, modifier = if (r.imageName.isEmpty()) Modifier.sharedTitle(r.recipeId) else Modifier)
+        Text(r.title, style = MaterialTheme.typography.headlineMediumEmphasized, modifier = (if (r.imageName.isEmpty()) Modifier.sharedTitle(r.recipeId) else Modifier).onSizeChanged { onTitleHeight(it.height.coerceAtLeast(1)) })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             if (r.servings.isNotBlank()) InfoPill(Icons.Outlined.People, r.servings, Modifier.align(Alignment.CenterVertically))
             if (r.preparationTime.isNotBlank()) InfoPill(Icons.Outlined.Schedule, r.preparationTime, Modifier.align(Alignment.CenterVertically))
