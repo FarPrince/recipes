@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Themed icon (Android 13+): the system tints this and draws its own circle behind it; the pot is cut out of the cover. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:scaleX="0.78" android:scaleY="0.78" android:translateX="11.1" android:translateY="11.88">
+        <path android:fillColor="#FFFFFFFF" android:fillAlpha="0.45" android:pathData="M40,30h34a5,5 0,0 1,5 5v42a5,5 0,0 1,-5 5h-34a5,5 0,0 1,-5 -5v-42a5,5 0,0 1,5 -5z"/>
+        <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" android:pathData="M36,26h34a5,5 0,0 1,5 5v42a5,5 0,0 1,-5 5h-34a5,5 0,0 1,-5 -5v-42a5,5 0,0 1,5 -5z M42,42h22a2,2 0,0 1,0 4h-22a2,2 0,0 1,0 -4z M42,47h22v7.5a5.5,5.5 0,0 1,-5.5 5.5h-11a5.5,5.5 0,0 1,-5.5 -5.5z M39.1,49.5h2.9v3.2h-2.9a1.6,1.6 0,0 1,0 -3.2z M64,49.5h2.9a1.6,1.6 0,0 1,0 3.2h-2.9z"/>
+    </group>
+</vector>
