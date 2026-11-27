@@ -18,6 +18,7 @@ object BackupFormat {
     const val MANIFEST = "manifest.json"
     const val RECIPES = "recipes"
     const val IMAGES = "images"
+    const val NO_MEDIA = ".nomedia"
 
     val json = Json { prettyPrint = true; prettyPrintIndent = "  "; ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
 

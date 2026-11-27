@@ -98,6 +98,7 @@ class BackupV2Test {
         assertEquals(BackupWriter.Result(2, 0, 0), first)
         assertNotNull(store.read(BackupFormat.recipePath("Apple Pie", a.uuid)))
         assertNotNull(store.read(BackupFormat.imagePath(a.uuid)))
+        assertTrue("photos are hidden from gallery apps", File(dir, "images/.nomedia").isFile)
         val manifest = BackupFormat.json.decodeFromString(Manifest.serializer(), store.read("manifest.json")!!.decodeToString())
         assertEquals(listOf("Baking", "Empty", "Sweet"), manifest.categories)
 

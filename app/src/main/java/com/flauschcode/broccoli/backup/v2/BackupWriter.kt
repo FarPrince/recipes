@@ -55,6 +55,11 @@ class BackupWriter(private val store: BackupStore, private val imageFile: (Strin
             store.list(BackupFormat.IMAGES).filter { BackupFormat.isOwnedImageFile(it) && it !in images }.forEach { store.delete("${BackupFormat.IMAGES}/$it") }
         }
 
+        // Keeps the copied photos out of gallery apps: Android's media index skips a folder holding a .nomedia file.
+        if (entries.any { it.image != null } && BackupFormat.NO_MEDIA !in store.list(BackupFormat.IMAGES)) {
+            store.write("${BackupFormat.IMAGES}/${BackupFormat.NO_MEDIA}", ByteArray(0))
+        }
+
         val manifest = Manifest(
             appVersion = appVersion,
             exportedAt = now.toString(),
