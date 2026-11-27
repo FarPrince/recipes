@@ -30,8 +30,7 @@ class RecipeDetailsViewModel(graph: ApplicationComponent, id: Long) : ViewModel(
 
     fun toggleFavorite() {
         val r = recipe.value ?: return
-        r.isFavorite = !r.isFavorite
-        repository.insertOrUpdate(r)
+        repository.insertOrUpdate(r.withFavorite(!r.isFavorite))
     }
 
     /** Deletes right away; the returned pair undoes it, or (once undo is gone) removes the photo for good. */

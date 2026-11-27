@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="self_test">Self-test</string>
+    <string name="self_test_summary">Check that this phone runs the app as it should</string>
+    <string name="self_test_auto">Automatic checks</string>
+    <string name="self_test_auto_hint">These only read: nothing in your recipes changes.</string>
+    <string name="self_test_run">Run checks</string>
+    <string name="self_test_run_again">Run again</string>
+    <string name="self_test_waiting">Not run yet</string>
+    <string name="self_test_running">Running…</string>
+    <string name="self_test_passed">%1$d of %2$d passed</string>
+
+    <string name="check_backup">Backup format</string>
+    <string name="check_import">Recipe import</string>
+    <string name="check_timers">Timer detection</string>
+    <string name="check_scaling">Scaling amounts</string>
+    <string name="check_sections">Sections</string>
+    <string name="check_notifications">Timer notifications</string>
+    <string name="check_alarms">Exact timer alarms</string>
+
+    <string name="self_test_haptics">Haptics</string>
+    <string name="self_test_haptics_hint">Each button plays one of the app\'s vibrations. You should feel every one.</string>
+    <string name="haptic_tick">Tick</string>
+    <string name="haptic_on">On</string>
+    <string name="haptic_off">Off</string>
+    <string name="haptic_confirm">Confirm</string>
+    <string name="haptic_long_press">Hold</string>
+
+    <string name="self_test_snackbar">Messages</string>
+    <string name="self_test_snackbar_hint">A message should appear above the bottom of the screen, with Undo.</string>
+    <string name="self_test_snackbar_show">Show a message</string>
+    <string name="self_test_snackbar_text">This is a test message</string>
+    <string name="self_test_snackbar_undone">Undo works</string>
+
+    <string name="self_test_cover">Import cover</string>
+    <string name="self_test_cover_hint">Tap Cover, then quickly tap the field while it is covered. The tap should not reach it.</string>
+    <string name="self_test_cover_start">Cover for 3 seconds</string>
+    <string name="self_test_cover_field">A field under the cover</string>
+    <string name="self_test_cover_blocked">Taps were blocked</string>
+    <string name="self_test_cover_leaked">A tap got through the cover</string>
+
+    <string name="self_test_rows">Editing rows</string>
+    <string name="self_test_rows_hint">Hold a handle and drag: the dragged row stays on top and the others slide aside. New rows should grow in.</string>
+
+    <string name="self_test_timers">Several timers</string>
+    <string name="self_test_timers_hint">Starts three short timers. They should all fit on screen, side by side.</string>
+    <string name="self_test_timers_start">Start 3 test timers</string>
+    <string name="self_test_timers_stop">Stop test timers</string>
+    <string name="self_test_timer_label">Test timer %1$d</string>
+
+    <string name="self_test_by_eye">To check by eye</string>
+    <string name="self_test_by_eye_hint">Open a recipe and tick each one that works.</string>
+    <string name="eye_toolbar">Scrolling down folds the toolbar to its contents button and Cook widens; scrolling up opens it again.</string>
+    <string name="eye_title">A recipe without a photo: its title flies from the card into the page.</string>
+    <string name="eye_back">Swiping back from the edge shrinks the page with your finger.</string>
+    <string name="eye_bars">On the recipe list, the top and bottom bars darken while cards pass under them.</string>
+    <string name="eye_ticks">Tapping an ingredient strikes it through, here and in cooking mode.</string>
+    <string name="eye_volume">In cooking mode, the volume keys turn the page.</string>
+</resources>

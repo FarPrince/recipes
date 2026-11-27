@@ -92,6 +92,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.automirrored.filled.Sort
@@ -138,14 +141,18 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
     val haptics = LocalHapticFeedback.current
     // The bars take on a container tint once cards are scrolling underneath them.
     val effects = MaterialTheme.motionScheme.defaultEffectsSpec<androidx.compose.ui.graphics.Color>()
-    val topColor by animateColorAsState(if (grid.canScrollBackward) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface, effects, label = "top")
-    val bottomColor by animateColorAsState(if (grid.canScrollForward) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface, effects, label = "bottom")
+    // A clear container tint plus a soft shadow on the edge that cards pass under (surfaceContainer alone was too faint to notice).
+    val topColor by animateColorAsState(if (grid.canScrollBackward) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface, effects, label = "top")
+    val bottomColor by animateColorAsState(if (grid.canScrollForward) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface, effects, label = "bottom")
+    val topShadow by animateDpAsState(if (grid.canScrollBackward) 3.dp else 0.dp, label = "topShadow")
+    val bottomShadow by animateDpAsState(if (grid.canScrollForward) 3.dp else 0.dp, label = "bottomShadow")
 
     Scaffold(
         topBar = {
             TopLevelBar(
                 onSettings = settings,
                 color = topColor,
+                modifier = Modifier.shadow(topShadow, RectangleShape, clip = false),
                 actions = {
                     Box {
                         IconButton(onClick = { sortMenu = true }, shapes = IconButtonDefaults.shapes()) {
@@ -170,7 +177,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
         },
         bottomBar = {
             // Pinned to the bottom, on the page's own surface; the grid scrolls under it and it rides up with the keyboard.
-            Column(Modifier.background(bottomColor).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).bottomBarOf(BottomBarPage.RECIPES)) {
+            Column(Modifier.shadow(bottomShadow, RectangleShape, clip = false).background(bottomColor).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).bottomBarOf(BottomBarPage.RECIPES)) {
                 FilterRow(vm, filter, categories, editCategories)
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     SlideButton(

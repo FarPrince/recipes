@@ -78,6 +78,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.flauschcode.broccoli.R
+import com.flauschcode.broccoli.ui.components.LoadingCover
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -233,16 +234,7 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
             }
 
             // While importing, a solid page covers the empty form and takes every tap.
-            AnimatedVisibility(vm.loading, enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()), exit = fadeOut(MaterialTheme.motionScheme.defaultEffectsSpec())) {
-                Column(
-                    Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)
-                        .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                ) {
-                    LoadingIndicator(Modifier.size(96.dp))
-                    if (route.importUrl != null) Text(stringResource(R.string.importing), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
-                }
-            }
+            LoadingCover(vm.loading, if (route.importUrl != null) stringResource(R.string.importing) else null)
         }
     }
 

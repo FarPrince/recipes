@@ -52,10 +52,11 @@ import com.flauschcode.broccoli.ui.components.SegItem
 import com.flauschcode.broccoli.ui.graph
 import com.flauschcode.broccoli.ui.theme.ThemeMode
 import com.flauschcode.broccoli.ui.components.SegChoice
+import androidx.compose.material.icons.outlined.FactCheck
 import com.flauschcode.broccoli.ui.theme.ThemePrefs
 
 @Composable
-private fun SettingsScaffold(title: String, back: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
+internal fun SettingsScaffold(title: String, back: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -72,7 +73,7 @@ private fun SettingsScaffold(title: String, back: () -> Unit, content: androidx.
 }
 
 @Composable
-fun SettingsScreen(back: () -> Unit, backup: () -> Unit) {
+fun SettingsScreen(back: () -> Unit, backup: () -> Unit, selfTest: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { PreferenceManager.getDefaultSharedPreferences(context) }
     val categories = context.graph.categoryRepository()
@@ -126,7 +127,8 @@ fun SettingsScreen(back: () -> Unit, backup: () -> Unit) {
 
 
         item { SectionTitle(stringResource(R.string.data)) }
-        item { SegItem(0, 1, stringResource(R.string.backup_and_restore), supporting = stringResource(R.string.backup_settings_summary), leading = { Icon(Icons.Outlined.Backup, null) }, onClick = backup) }
+        item { SegItem(0, 2, stringResource(R.string.backup_and_restore), supporting = stringResource(R.string.backup_settings_summary), leading = { Icon(Icons.Outlined.Backup, null) }, onClick = backup) }
+        item { SegItem(1, 2, stringResource(R.string.self_test), supporting = stringResource(R.string.self_test_summary), leading = { Icon(Icons.Outlined.FactCheck, null) }, onClick = selfTest) }
 
     }
 }

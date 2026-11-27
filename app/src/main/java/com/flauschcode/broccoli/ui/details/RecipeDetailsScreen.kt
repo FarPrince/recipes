@@ -126,6 +126,9 @@ import com.flauschcode.broccoli.ui.graphViewModel
 import com.flauschcode.broccoli.ui.recipes.RecipeImage
 import com.flauschcode.broccoli.ui.theme.Corner
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.slideInVertically
@@ -244,20 +247,16 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                 }
             }
 
-            HorizontalFloatingToolbar(
-                expanded = toolbarExpanded,
-                floatingActionButton = {
-                    // Cook stays in reach while the toolbar folds away as you read down the page.
-                    FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = cook) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.cook_action))
-                    }
-                },
-                colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
-                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().offset(y = (-16).dp),
-            ) {
-                // Left to right: more, edit, favourite, contents; Cook is the button beside them.
+            // The toolbar and Cook share one width. Scrolling down folds the toolbar to just its contents button
+            // (or ⋮ when the recipe has no sections), and Cook widens into the freed space with its label.
+            val fold by animateFloatAsState(if (toolbarExpanded) 0f else 1f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "fold")
+            val barColors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
+            val hasToc = headings.size >= 2
+            val slot = 48.dp
+            val folding = if (hasToc) 3 else 2
+            val moreButton: @Composable () -> Unit = {
                 Box {
-                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more)) }
+                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = { menu = true }, modifier = Modifier.size(slot)) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more)) }
                     KitMenu(expanded = menu, onDismiss = { menu = false }) {
                         KitMenuItem(stringResource(R.string.share_action), icon = Icons.Filled.Share, onClick = {
                             menu = false
@@ -283,8 +282,12 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                         })
                     }
                 }
-                IconButton(shapes = IconButtonDefaults.shapes(), onClick = edit) { Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit_action)) }
-                IconToggleButton(shapes = IconButtonDefaults.toggleableShapes(), checked = r.isFavorite, onCheckedChange = {
+            }
+            val editButton: @Composable () -> Unit = {
+                IconButton(shapes = IconButtonDefaults.shapes(), onClick = edit, modifier = Modifier.size(slot)) { Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit_action)) }
+            }
+            val favoriteButton: @Composable () -> Unit = {
+                IconToggleButton(shapes = IconButtonDefaults.toggleableShapes(), checked = r.isFavorite, modifier = Modifier.size(slot), onCheckedChange = {
                     toolbarHaptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff); vm.toggleFavorite()
                 }) {
                     Icon(
@@ -292,8 +295,49 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                         contentDescription = stringResource(if (r.isFavorite) R.string.remove_from_favorite_action else R.string.mark_as_favorite_action),
                     )
                 }
-                if (headings.size >= 2) IconButton(shapes = IconButtonDefaults.shapes(), onClick = { outline = true }) {
-                    Icon(Icons.AutoMirrored.Filled.Toc, contentDescription = stringResource(R.string.jump_to))
+            }
+            // The buttons that fold away: a window that narrows and fades, anchored so the kept button stays put.
+            val foldingRow: @Composable () -> Unit = {
+                Box(
+                    Modifier.width(slot * folding * (1f - fold)).height(slot).clipToBounds().graphicsLayer { alpha = 1f - fold },
+                    contentAlignment = if (hasToc) Alignment.CenterEnd else Alignment.CenterStart,
+                ) {
+                    Row(Modifier.wrapContentWidth(if (hasToc) Alignment.End else Alignment.Start, unbounded = true)) {
+                        if (hasToc) moreButton()
+                        editButton()
+                        favoriteButton()
+                    }
+                }
+            }
+            Row(
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding().offset(y = (-16).dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Surface(shape = CircleShape, color = barColors.toolbarContainerColor, contentColor = barColors.toolbarContentColor, shadowElevation = 3.dp) {
+                    Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (hasToc) {
+                            foldingRow()
+                            IconButton(shapes = IconButtonDefaults.shapes(), onClick = { outline = true }, modifier = Modifier.size(slot)) {
+                                Icon(Icons.AutoMirrored.Filled.Toc, contentDescription = stringResource(R.string.jump_to))
+                            }
+                        } else {
+                            moreButton()
+                            foldingRow()
+                        }
+                    }
+                }
+                Surface(
+                    onClick = cook, shape = MaterialTheme.shapes.large, color = barColors.fabContainerColor, contentColor = barColors.fabContentColor,
+                    shadowElevation = 3.dp, modifier = Modifier.height(64.dp).width(64.dp + slot * folding * fold),
+                ) {
+                    Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.cook_action))
+                        // Once there is room, the label joins the icon.
+                        if (fold > 0.5f) Text(
+                            stringResource(R.string.cook_action), style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false,
+                            modifier = Modifier.padding(start = 8.dp).graphicsLayer { alpha = (fold - 0.5f) * 2f },
+                        )
+                    }
                 }
             }
         }

@@ -64,6 +64,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import kotlinx.coroutines.launch
+import androidx.compose.ui.zIndex
 import com.flauschcode.broccoli.ui.components.LocalMessages
 import com.flauschcode.broccoli.ui.theme.FieldShape
 import com.flauschcode.broccoli.ui.theme.SegGap
@@ -123,6 +124,9 @@ fun LinesEditor(
             if (appear.isIdle && appear.currentState) growing.remove(line.id)
             AnimatedVisibility(
                 appear,
+                // The dragged row draws above its neighbours, and they slide aside as it passes. Both sit on this
+                // wrapper: its place in the column is what changes when rows swap.
+                modifier = Modifier.zIndex(if (isDragged) 1f else 0f).slideToPlace(enabled = dragging != null && !isDragged),
                 enter = expandVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) + fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()),
             ) {
             val elevation by animateDpAsState(if (isDragged) 8.dp else 0.dp, label = "lift")
@@ -136,8 +140,6 @@ fun LinesEditor(
                     .fillMaxWidth()
                     .padding(bottom = SegGap)
                     .onSizeChanged { heights[line.id] = it.height }
-                    // Neighbours slide into their new place while a row is dragged past them.
-                    .slideToPlace(enabled = dragging != null && !isDragged)
                     .graphicsLayer { translationY = if (isDragged) offset else 0f; scaleX = if (isDragged) 1.02f else 1f; scaleY = scaleX }
                     .shadow(elevation, segShape(index, lines.size)),
             ) {

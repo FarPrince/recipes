@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.combine
+import com.flauschcode.broccoli.ui.details.withFavorite
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.launch
 import android.content.Intent
@@ -67,8 +68,7 @@ class RecipesViewModel(graph: ApplicationComponent) : ViewModel() {
     }
 
     fun toggleFavorite(recipe: Recipe) {
-        recipe.isFavorite = !recipe.isFavorite
-        repository.insertOrUpdate(recipe)
+        repository.insertOrUpdate(recipe.withFavorite(!recipe.isFavorite))
     }
 
     /** Deletes right away; [done] gets the undo, and the commit that drops the photo once undo is gone. */
