@@ -1,6 +1,14 @@
 package com.flauschcode.broccoli.ui.cooking
 
 import androidx.compose.material.icons.automirrored.filled.Label
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
+import com.flauschcode.broccoli.ui.details.IngredientTicks
 import com.flauschcode.broccoli.ui.components.DismissButton
 import com.flauschcode.broccoli.ui.components.ConfirmButton
 import com.flauschcode.broccoli.ui.components.InfoPill
@@ -167,14 +175,24 @@ private fun IngredientsPage(r: Recipe, sections: List<com.flauschcode.broccoli.r
     Text(stringResource(R.string.ingredients), style = MaterialTheme.typography.displaySmallEmphasized, color = MaterialTheme.colorScheme.primary)
     if (scale != 1f) Text("×" + "%.2f".format(scale).trimEnd('0').trimEnd('.'), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     Spacer(Modifier.size(16.dp))
-    sections.forEach { section ->
+    val haptics = LocalHapticFeedback.current
+    sections.forEachIndexed { s, section ->
         section.title?.let { Text(it, style = MaterialTheme.typography.titleLargeEmphasized, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp)) }
         section.items.forEachIndexed { i, ingredient ->
+            val key = IngredientTicks.key(s, i, ingredient.text)
+            val ticked = IngredientTicks.isTicked(r.recipeId, key)
+            val alpha by animateFloatAsState(if (ticked) 0.45f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "tick")
+            val style = MaterialTheme.typography.titleLarge.copy(textDecoration = if (ticked) TextDecoration.LineThrough else null)
+            // Ticked here and on the recipe page alike.
             SegBlock(i, section.items.size) {
                 val q = ingredient.quantity.let { if (scale != 1f && it.isNotEmpty()) vm.scaler.from(it, scale) else it }.trim()
-                Row(Modifier.padding(16.dp)) {
-                    if (q.isNotEmpty()) Text(q, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 12.dp))
-                    Text(ingredient.text.trim(), style = MaterialTheme.typography.titleLarge)
+                Row(
+                    Modifier
+                        .toggleable(ticked, role = Role.Checkbox) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); IngredientTicks.toggle(r.recipeId, key) }
+                        .padding(16.dp).graphicsLayer { this.alpha = alpha },
+                ) {
+                    if (q.isNotEmpty()) Text(q, style = style, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 12.dp))
+                    Text(ingredient.text.trim(), style = style)
                 }
             }
         }

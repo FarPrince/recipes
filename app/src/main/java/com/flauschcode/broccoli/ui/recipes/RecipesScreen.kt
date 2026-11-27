@@ -78,6 +78,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.flauschcode.broccoli.ui.components.bottomBarOf
+import com.flauschcode.broccoli.ui.components.BottomBarPage
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -129,7 +131,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
         },
         bottomBar = {
             // Pinned to the bottom, on the page's own surface; the grid scrolls under it and it rides up with the keyboard.
-            Column(Modifier.background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) {
+            Column(Modifier.background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).bottomBarOf(BottomBarPage.RECIPES)) {
                 FilterRow(vm, filter, categories, editCategories)
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     SlideButton(

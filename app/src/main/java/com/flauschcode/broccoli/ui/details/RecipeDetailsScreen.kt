@@ -116,6 +116,7 @@ import androidx.compose.ui.unit.dp
 import com.flauschcode.broccoli.R
 import com.flauschcode.broccoli.backup.v2.BackupFormat
 import com.flauschcode.broccoli.recipe.Recipe
+import com.flauschcode.broccoli.category.Category
 import com.flauschcode.broccoli.recipe.sections.RecipeSections
 import com.flauschcode.broccoli.ui.components.SectionTitle
 import com.flauschcode.broccoli.ui.components.SegBlock
@@ -124,6 +125,17 @@ import com.flauschcode.broccoli.ui.graphViewModel
 import com.flauschcode.broccoli.ui.recipes.RecipeImage
 import com.flauschcode.broccoli.ui.theme.Corner
 import kotlinx.coroutines.launch
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 
 private val stepShapes = listOf(
     MaterialShapes.Cookie4Sided, MaterialShapes.Sunny, MaterialShapes.Cookie6Sided, MaterialShapes.Clover4Leaf,
@@ -132,7 +144,7 @@ private val stepShapes = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate: () -> Unit, cook: () -> Unit, hashtag: (String) -> Unit) {
+fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate: () -> Unit, cook: () -> Unit, hashtag: (String) -> Unit, category: (Category) -> Unit) {
     val vm = graphViewModel(key = "details-$id") { RecipeDetailsViewModel(it, id) }
     val recipe by vm.recipe.collectAsState()
     val r = recipe ?: return
@@ -149,6 +161,18 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
     // Once the photo and title have scrolled away, a bar fades in with the title and the section you are in.
     val barShown by remember { derivedStateOf { list.firstVisibleItemIndex >= 2 } }
     val currentSection by remember(headings) { derivedStateOf { headings.lastOrNull { it.index <= list.firstVisibleItemIndex }?.value?.heading } }
+    // The toolbar folds into the Cook button when you scroll down, and opens again when you scroll up or reach the top.
+    var expandedByScroll by remember { mutableStateOf(true) }
+    val atTop by remember { derivedStateOf { !list.canScrollBackward } }
+    val toolbarExpanded = expandedByScroll || atTop
+    val foldOnScroll = remember {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (available.y < -1f) expandedByScroll = false else if (available.y > 1f) expandedByScroll = true
+                return Offset.Zero
+            }
+        }
+    }
     val density = LocalDensity.current
     val topInset = WindowInsets.statusBars.getTop(density) + with(density) { 64.dp.roundToPx() }
 
@@ -161,7 +185,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
 
     Scaffold(contentWindowInsets = WindowInsets(0)) { _ ->
         Box(Modifier.fillMaxSize()) {
-            LazyColumn(state = list, contentPadding = PaddingValues(bottom = 120.dp), modifier = Modifier.fillMaxSize()) {
+            LazyColumn(state = list, contentPadding = PaddingValues(bottom = 120.dp), modifier = Modifier.fillMaxSize().nestedScroll(foldOnScroll)) {
                 itemsIndexed(blocks, key = { i, b -> b.key ?: "b$i" }) { _, block ->
                     when (block) {
                         Block.Photo -> RecipeImage(
@@ -169,11 +193,11 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                             Modifier.fillMaxWidth().aspectRatio(4f / 3f).sharedPhoto(r.recipeId).clip(RoundedCornerShape(bottomStart = Corner.xl, bottomEnd = Corner.xl)),
                         )
                         Block.NoPhoto -> Spacer(Modifier.statusBarsPadding().height(56.dp))
-                        Block.Header -> Header(r, hashtag)
+                        Block.Header -> Header(r, hashtag, category)
                         is Block.IngredientsTitle -> IngredientsTitle(r, vm, scale) { scale = it }
                         is Block.DirectionsTitle -> SectionTitle(stringResource(R.string.directions), Modifier.padding(horizontal = 20.dp).padding(top = 12.dp))
                         is Block.Sub -> SubHeader(block.title)
-                        is Block.IngredientRow -> IngredientRow(block, vm, scale)
+                        is Block.IngredientRow -> IngredientRow(block, r.recipeId, vm, scale)
                         is Block.StepRow -> StepRow(block)
                         is Block.TextBlock ->
                             if (block.title == R.string.nutritional_values) NutritionSection(block.text, vm.baseServings(r)?.let { it.quantity * scale }, hashtag)
@@ -205,11 +229,17 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
             }
 
             HorizontalFloatingToolbar(
-                expanded = true,
+                expanded = toolbarExpanded,
+                floatingActionButton = {
+                    // Cook stays in reach while the toolbar folds away as you read down the page.
+                    FloatingToolbarDefaults.VibrantFloatingActionButton(onClick = cook) {
+                        Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.cook_action))
+                    }
+                },
                 colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().offset(y = (-16).dp),
             ) {
-                // Left to right: more, edit, cook, favourite, contents.
+                // Left to right: more, edit, favourite, contents; Cook is the button beside them.
                 Box {
                     IconButton(shapes = IconButtonDefaults.shapes(), onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more)) }
                     KitMenu(expanded = menu, onDismiss = { menu = false }) {
@@ -238,9 +268,6 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                     }
                 }
                 IconButton(shapes = IconButtonDefaults.shapes(), onClick = edit) { Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit_action)) }
-                FilledIconButton(onClick = cook, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(width = 64.dp, height = 48.dp)) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.cook_action))
-                }
                 IconToggleButton(shapes = IconButtonDefaults.toggleableShapes(), checked = r.isFavorite, onCheckedChange = { vm.toggleFavorite() }) {
                     Icon(
                         if (r.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
@@ -268,7 +295,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Header(r: Recipe, hashtag: (String) -> Unit) {
+private fun Header(r: Recipe, hashtag: (String) -> Unit, category: (Category) -> Unit) {
     val context = LocalContext.current
     Column(Modifier.padding(horizontal = 20.dp).padding(top = 20.dp)) {
         Text(r.title, style = MaterialTheme.typography.headlineMediumEmphasized)
@@ -284,7 +311,7 @@ private fun Header(r: Recipe, hashtag: (String) -> Unit) {
                     modifier = Modifier.widthIn(max = 280.dp),
                 )
             }
-            r.categories.forEach { c -> AssistChip(onClick = { hashtag(c.name) }, label = { Text(c.name) }) }
+            r.categories.forEach { c -> AssistChip(onClick = { category(c) }, label = { Text(c.name) }) }
         }
         if (r.description.isNotBlank()) {
             Text(linkified(r.description, hashtag), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp))
@@ -303,7 +330,7 @@ private sealed interface Block {
     data class IngredientsTitle(override val heading: String) : Block { override val key get() = "ingredients" }
     data class DirectionsTitle(override val heading: String) : Block { override val key get() = "directions" }
     data class Sub(val title: String, val id: String) : Block { override val key get() = id; override val heading get() = title }
-    data class IngredientRow(val ingredient: Ingredient, val index: Int, val count: Int) : Block
+    data class IngredientRow(val ingredient: Ingredient, val section: Int, val index: Int, val count: Int) : Block
     data class StepRow(val step: Direction, val index: Int, val count: Int) : Block
     data class TextBlock(val title: Int, val text: String, override val heading: String) : Block { override val key get() = "t$title" }
 }
@@ -318,7 +345,7 @@ private fun blocksFor(r: Recipe, labels: Labels): List<Block> = buildList {
         add(Block.IngredientsTitle(labels.ingredients))
         ingredients.forEachIndexed { s, section ->
             section.title?.let { add(Block.Sub(it, "is$s")) }
-            section.items.forEachIndexed { i, ing -> add(Block.IngredientRow(ing, i, section.items.size)) }
+            section.items.forEachIndexed { i, ing -> add(Block.IngredientRow(ing, s, i, section.items.size)) }
         }
     }
     val directions = RecipeSections.directionSections(r.directions)
@@ -356,10 +383,21 @@ private fun IngredientsTitle(r: Recipe, vm: RecipeDetailsViewModel, scale: Float
 }
 
 @Composable
-private fun IngredientRow(block: Block.IngredientRow, vm: RecipeDetailsViewModel, scale: Float) {
+private fun IngredientRow(block: Block.IngredientRow, recipeId: Long, vm: RecipeDetailsViewModel, scale: Float) {
     val ingredient = block.ingredient
+    val key = IngredientTicks.key(block.section, block.index, ingredient.text)
+    val ticked = IngredientTicks.isTicked(recipeId, key)
+    val haptics = LocalHapticFeedback.current
+    val alpha by animateFloatAsState(if (ticked) 0.45f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "tick")
+    // Tap an ingredient once you have it: it is struck through and dimmed.
     SegBlock(block.index, block.count, Modifier.padding(horizontal = 16.dp)) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier
+                .toggleable(ticked, role = Role.Checkbox) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); IngredientTicks.toggle(recipeId, key) }
+                .padding(horizontal = 16.dp, vertical = 12.dp).heightIn(min = 24.dp)
+                .graphicsLayer { this.alpha = alpha },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             val quantity = if (scale != 1f && ingredient.quantity.isNotEmpty()) vm.scaler.from(ingredient.quantity, scale) else ingredient.quantity
             Text(
                 buildAnnotatedString {
@@ -368,7 +406,8 @@ private fun IngredientRow(block: Block.IngredientRow, vm: RecipeDetailsViewModel
                     }
                     append(ingredient.text.trim())
                 },
-                style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge.copy(textDecoration = if (ticked) TextDecoration.LineThrough else null),
+                modifier = Modifier.weight(1f),
             )
         }
     }

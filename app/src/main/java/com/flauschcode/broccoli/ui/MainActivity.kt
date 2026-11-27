@@ -26,6 +26,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import com.flauschcode.broccoli.ui.components.LocalPopupHost
 import com.flauschcode.broccoli.ui.components.PopupHost
+import com.flauschcode.broccoli.ui.components.BottomBars
+import com.flauschcode.broccoli.ui.components.BottomBarPage
+import com.flauschcode.broccoli.ui.components.LocalBottomBars
 import com.flauschcode.broccoli.ui.components.PopupLayer
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
@@ -125,7 +128,8 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
     val appScope = rememberCoroutineScope()
     val messages = remember { AppMessages(appScope, snackbar) }
     val popups = remember { PopupHost() }
-    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalMessages provides messages, LocalPopupHost provides popups) {
+    val bottomBars = remember { BottomBars() }
+    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalMessages provides messages, LocalPopupHost provides popups, LocalBottomBars provides bottomBars) {
     Box(Modifier.fillMaxSize()) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
         SharedTransitionLayout {
@@ -163,6 +167,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                     duplicate = { nav.navigate(EditorRoute(duplicateOf = id)) },
                     cook = { nav.navigate(CookingRoute(id)) },
                     hashtag = { tag -> recipes.search(tag); nav.popBackStack(RecipesRoute, inclusive = false) },
+                    category = { c -> recipes.showCategory(c); nav.popBackStack(RecipesRoute, inclusive = false) },
                 )
             }
             page<EditorRoute> { back ->
@@ -188,11 +193,13 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
         }
         }
     }
-    // Snackbars sit above whatever is at the bottom: the Recipes search bar and the navigation bar.
-    val bottom = when {
-        destination?.hasRoute(RecipesRoute::class) == true -> 192.dp
-        else -> 16.dp
+    // Snackbars sit just above whatever the page has pinned to the bottom: Recipes' search bar, the editor's Save.
+    val pinned = when {
+        destination?.hasRoute(RecipesRoute::class) == true -> bottomBars[BottomBarPage.RECIPES]
+        destination?.hasRoute(EditorRoute::class) == true -> bottomBars[BottomBarPage.EDITOR]
+        else -> null
     }
+    val bottom = pinned ?: 16.dp
     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = bottom))
     PopupLayer(popups)
     }

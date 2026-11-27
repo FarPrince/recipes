@@ -53,6 +53,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import com.flauschcode.broccoli.R
+import com.flauschcode.broccoli.ui.components.LocalMessages
 import com.flauschcode.broccoli.ui.theme.FieldShape
 import com.flauschcode.broccoli.ui.theme.SegGap
 import com.flauschcode.broccoli.ui.theme.segShape
@@ -84,6 +85,19 @@ fun LinesEditor(
     var offset by remember { mutableFloatStateOf(0f) }
     var focusId by remember { mutableStateOf<Long?>(null) }
     val haptics = LocalHapticFeedback.current
+    val messages = LocalMessages.current
+    val removedLine = stringResource(R.string.line_removed)
+    val removedSection = stringResource(R.string.section_removed)
+    val undoLabel = stringResource(R.string.undo)
+    // Removing a line is instant; the snackbar puts it back where it was.
+    fun remove(line: EditLine) {
+        val at = lines.indexOfFirst { it.id == line.id }
+        if (at < 0) return
+        lines.removeAt(at)
+        messages.undoable(if (line.header) removedSection else removedLine, undoLabel, undo = {
+            if (lines.none { it.id == line.id }) lines.add(at.coerceAtMost(lines.size), line)
+        })
+    }
 
     Column(modifier) {
         var number = 0
@@ -167,7 +181,7 @@ fun LinesEditor(
                         ),
                         modifier = Modifier.weight(1f).focusRequester(focus),
                     )
-                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = { lines.removeAll { it.id == line.id } }) {
+                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = { remove(line) }) {
                         Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.remove_line), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }

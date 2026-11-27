@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.Alignment
@@ -145,3 +146,25 @@ class AppMessages(private val scope: kotlinx.coroutines.CoroutineScope, val host
 }
 
 val LocalMessages = staticCompositionLocalOf<AppMessages> { error("No messages") }
+
+/**
+ * The height of what each page has pinned to the bottom (Recipes' search bar, the editor's Save), so snackbars sit
+ * right above it. Kept per page, because during a transition both pages are on screen.
+ */
+class BottomBars {
+    private val heights = androidx.compose.runtime.mutableStateMapOf<String, androidx.compose.ui.unit.Dp>()
+    operator fun get(page: String) = heights[page]
+    operator fun set(page: String, height: androidx.compose.ui.unit.Dp) { heights[page] = height }
+}
+
+object BottomBarPage { const val RECIPES = "recipes"; const val EDITOR = "editor" }
+
+val LocalBottomBars = staticCompositionLocalOf { BottomBars() }
+
+/** Records this bar's height for [page]. Put it inside the window insets: the snackbar host adds those itself. */
+@Composable
+fun Modifier.bottomBarOf(page: String): Modifier {
+    val bars = LocalBottomBars.current
+    val density = LocalDensity.current
+    return onSizeChanged { bars[page] = with(density) { it.height.toDp() } }
+}

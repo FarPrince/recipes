@@ -16,6 +16,8 @@
     <string name="reorder">Drag to reorder</string>
     <string name="section_name">Section name</string>
     <string name="remove_line">Remove line</string>
+    <string name="line_removed">Line removed</string>
+    <string name="section_removed">Section removed</string>
     <string name="add_section">Section</string>
     <string name="edit_recipe">Edit recipe</string>
     <string name="close">Close</string>

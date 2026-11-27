@@ -78,6 +78,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.flauschcode.broccoli.R
+import com.flauschcode.broccoli.ui.components.BottomBarPage
+import com.flauschcode.broccoli.ui.components.bottomBarOf
 import com.flauschcode.broccoli.ui.EditorRoute
 import com.flauschcode.broccoli.ui.components.SectionTitle
 import com.flauschcode.broccoli.ui.graph
@@ -126,7 +128,7 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
         bottomBar = {
             // Save stays in reach, pinned just above the keyboard.
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().bottomBarOf(BottomBarPage.EDITOR).padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Button(
                         enabled = !vm.loading,
                         shapes = ButtonDefaults.shapes(),

@@ -46,5 +46,7 @@ class RecipesViewModel(graph: ApplicationComponent) : ViewModel() {
     fun setCategory(category: Category) = filter.update { it.copy(category = category) }
     fun setQuery(query: String) = filter.update { it.copy(query = query) }
     fun search(term: String) = filter.update { RecipeFilter(all, term) }
+    /** Just that category's recipes, as when picking it from the category menu. */
+    fun showCategory(category: Category) = filter.update { RecipeFilter(category) }
     fun clear() = filter.update { RecipeFilter(all) }
 }
