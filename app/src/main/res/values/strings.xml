@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">Broccoli</string>
+    <string name="app_name" translatable="false">Recipes</string>
 
     <string name="recipes">Recipes</string>
     <string name="no_recipes_found">No recipes found.</string>
@@ -1216,5 +1216,5 @@
     <!-- m3e fork: backups -->
     <string name="backup_channel">Backups</string>
     <string name="backup_failed">Backup failed</string>
-    <string name="backup_failed_hint">Open Broccoli to check the backup folder.</string>
+    <string name="backup_failed_hint">Open Recipes to check the backup folder.</string>
 </resources>

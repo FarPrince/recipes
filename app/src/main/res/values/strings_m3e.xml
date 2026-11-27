@@ -40,7 +40,7 @@
     <string name="data">Data</string>
     <string name="backup_settings_summary">Back up to a folder (e.g. for Syncthing), export or restore</string>
     <string name="backup_folder">Backup folder</string>
-    <string name="backup_folder_explainer">Pick a folder and Broccoli keeps a copy of all recipes there, one JSON file and photo per recipe. Create a folder such as Download/Broccoli and share it with Syncthing to keep your recipes synced.</string>
+    <string name="backup_folder_explainer">Pick a folder and Recipes keeps a copy of all recipes there, one JSON file and photo per recipe. Create a folder such as Download/Recipes and share it with Syncthing to keep your recipes synced.</string>
     <string name="backup_folder_chosen">Backing up to “%1$s”. Only changed recipes are written, so sync tools copy little.</string>
     <string name="last_backup_failed">Last backup failed: %1$s</string>
     <string name="choose_folder">Choose folder</string>
