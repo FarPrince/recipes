@@ -144,7 +144,7 @@ fun BackupScreen(back: () -> Unit) {
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
-            MovingTitleBar(stringResource(R.string.backup_and_restore), scroll, navigationIcon = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } })
+            MovingTitleBar(stringResource(R.string.backup_and_restore), scroll, back = back)
         },
     ) { padding ->
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = 32.dp), modifier = Modifier.fillMaxSize()) {

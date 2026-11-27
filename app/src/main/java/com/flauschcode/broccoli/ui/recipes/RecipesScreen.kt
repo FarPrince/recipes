@@ -40,7 +40,6 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
-import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -106,6 +105,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.ripple
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.Switch
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import android.content.Intent
@@ -130,10 +132,10 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
     val recipes by vm.recipes.collectAsState()
     val categories by vm.categories.collectAsState()
     var importing by rememberSaveable { mutableStateOf(false) }
-    val grid = rememberLazyStaggeredGridState()
+    val grid = vm.grid
 
     val scrolledDown by remember { derivedStateOf { grid.firstVisibleItemIndex >= 4 } }
-    val filtered = filter.query.isNotBlank() || filter.category != vm.all
+    val filtered = filter.query.isNotBlank() || filter.category != vm.all || filter.maxMinutes != null
     val scope = rememberCoroutineScope()
     val sort by vm.sort.collectAsState()
     var sortMenu by remember { mutableStateOf(false) }
@@ -215,7 +217,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
             when {
                 list == null -> {}
                 list.isEmpty() -> item(span = StaggeredGridItemSpan.FullLine) {
-                    val nothingAtAll = filter.query.isBlank() && filter.category == vm.all
+                    val nothingAtAll = filter.query.isBlank() && filter.category == vm.all && filter.maxMinutes == null
                     if (nothingAtAll) EmptyState(Icons.Outlined.Restaurant, stringResource(R.string.no_recipes_yet), stringResource(R.string.create_first_recipe))
                     else EmptyState(
                         Icons.Outlined.Restaurant, stringResource(R.string.no_recipes_found), stringResource(R.string.no_recipes_found_hint),
@@ -223,7 +225,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                     )
                 }
                 else -> items(list, key = { it.recipeId }) { recipe ->
-                    Box(Modifier.animateItem()) {
+                    Box {
                         RecipeCard(
                             recipe, vm.images, onClick = { open(recipe.recipeId) },
                             onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); cardMenu = recipe.recipeId },
@@ -256,25 +258,50 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
 }
 
 /**
- * All recipes, favourites (a heart), a dropdown with the categories, and recipes without a category, always on
- * one line: the category dropdown and the last chip give up width (and ellipsize) when the screen is narrow.
+ * How much time you have (a clock), favourites (a heart), and a dropdown with the categories and "No category",
+ * on one line. Nothing chosen means all recipes; tap a chosen filter again to drop it.
  */
 @Composable
 private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: List<Category>, editCategories: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    val selectedCategory = categories.firstOrNull { it == filter.category }
+    var timeMenu by remember { mutableStateOf(false) }
+    val includeUntimed by vm.includeUntimed.collectAsState()
+    val chosen = categories.firstOrNull { it == filter.category } ?: filter.category.takeIf { it == vm.unassigned }
+    val chosenName = when (chosen) { null -> null; vm.unassigned -> stringResource(R.string.no_category); else -> chosen.name.trim() }
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilterChip(
-            selected = filter.category == vm.all, onClick = { vm.setCategory(vm.all) },
-            label = { Text(stringResource(R.string.all_recipes), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        )
+        Box {
+            val max = filter.maxMinutes
+            FilterChip(
+                selected = max != null, onClick = { timeMenu = true },
+                label = {
+                    Icon(Icons.Outlined.Schedule, contentDescription = stringResource(R.string.time_filter), modifier = Modifier.size(FilterChipDefaults.IconSize))
+                    if (max != null) Text(minutesLabel(max), maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                },
+            )
+            KitMenu(expanded = timeMenu, onDismiss = { timeMenu = false }) {
+                KitMenuItem(stringResource(R.string.time_any), selected = max == null, onClick = { timeMenu = false; vm.setMaxMinutes(null) })
+                TIME_CHOICES.forEach { m ->
+                    KitMenuItem(stringResource(R.string.time_up_to, minutesLabel(m)), selected = max == m, onClick = { timeMenu = false; vm.setMaxMinutes(m) })
+                }
+                HorizontalDivider(Modifier.padding(vertical = 4.dp, horizontal = 12.dp))
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
+                        .toggleable(includeUntimed, role = Role.Switch) { vm.setIncludeUntimed(it) }
+                        .padding(horizontal = 14.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(stringResource(R.string.time_include_untimed), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f).padding(end = 12.dp))
+                    Switch(checked = includeUntimed, onCheckedChange = null)
+                }
+            }
+        }
         val fav = filter.category == vm.favorites
         FilterChip(
-            selected = fav, onClick = { vm.setCategory(if (fav) vm.all else vm.favorites) },
+            selected = fav, onClick = { vm.toggleCategory(vm.favorites) },
             label = {
                 Icon(
                     if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = stringResource(R.string.favorites),
@@ -283,26 +310,34 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
             },
         )
         Box(Modifier.weight(1f, fill = false)) {
+            // Just the arrow until a category is chosen; then its name too.
             FilterChip(
-                selected = selectedCategory != null, onClick = { menu = true },
-                label = { Text(selectedCategory?.name?.trim() ?: stringResource(R.string.category), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null, Modifier.size(FilterChipDefaults.IconSize)) },
+                selected = chosen != null, onClick = { menu = true },
+                label = {
+                    if (chosenName != null) Text(chosenName, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 4.dp))
+                    Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(R.string.category), Modifier.size(FilterChipDefaults.IconSize))
+                },
             )
             KitMenu(expanded = menu, onDismiss = { menu = false }) {
                 categories.forEach { c ->
-                    KitMenuItem(c.name.trim(), onClick = { menu = false; vm.setCategory(c) }, selected = c == selectedCategory)
+                    KitMenuItem(c.name.trim(), onClick = { menu = false; vm.toggleCategory(c) }, selected = c == chosen)
                 }
-                if (categories.isEmpty()) KitMenuItem(stringResource(R.string.no_categories_message), onClick = {}, enabled = false)
+                KitMenuItem(stringResource(R.string.no_category), onClick = { menu = false; vm.toggleCategory(vm.unassigned) }, selected = chosen == vm.unassigned)
                 HorizontalDivider(Modifier.padding(vertical = 4.dp, horizontal = 12.dp))
                 KitMenuItem(stringResource(R.string.edit_categories), icon = Icons.Filled.Edit, onClick = { menu = false; editCategories() })
             }
         }
-        FilterChip(
-            selected = filter.category == vm.unassigned, onClick = { vm.setCategory(vm.unassigned) },
-            label = { Text(stringResource(R.string.no_category), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            modifier = Modifier.weight(1f, fill = false),
-        )
     }
+}
+
+private val TIME_CHOICES = listOf(15, 30, 45, 60, 90, 120)
+
+@Composable
+private fun minutesLabel(m: Int): String = when {
+    m < 60 -> stringResource(R.string.time_minutes, m)
+    m % 60 == 0 -> stringResource(R.string.time_hours, (m / 60).toString())
+    m % 60 == 30 -> stringResource(R.string.time_hours, "${m / 60}½")
+    else -> stringResource(R.string.time_minutes, m)
 }
 
 /** A card that is only as tall as what it shows: the photo (if any), name, time, categories and description. */

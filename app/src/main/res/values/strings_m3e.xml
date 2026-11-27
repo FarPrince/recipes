@@ -87,4 +87,10 @@
     <string name="undo">Undo</string>
     <string name="category_deleted">Category deleted</string>
     <string name="edit_categories">Edit categories…</string>
+    <string name="time_filter">Time to cook</string>
+    <string name="time_any">Any time</string>
+    <string name="time_up_to">Up to %s</string>
+    <string name="time_minutes">%d min</string>
+    <string name="time_hours">%s h</string>
+    <string name="time_include_untimed">Include recipes without a time</string>
 </resources>

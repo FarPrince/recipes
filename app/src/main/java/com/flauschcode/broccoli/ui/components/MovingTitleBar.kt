@@ -9,23 +9,25 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,14 +35,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 
 /**
- * A large top bar whose title is one piece of text: as the page scrolls, it shrinks and slides from below the
- * navigation icon up into the bar beside it, instead of the large title fading out while a small one fades in.
+ * A large top bar without a bar: a round back button, and a title that, as the page scrolls, shrinks and slides from
+ * below the back button up into a pill beside it. The page shows through around them.
  */
 @Composable
 fun MovingTitleBar(
     title: String,
     scrollBehavior: TopAppBarScrollBehavior,
-    navigationIcon: @Composable () -> Unit,
+    back: () -> Unit,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
     val density = LocalDensity.current
@@ -48,39 +50,57 @@ fun MovingTitleBar(
     val expanded = 136.dp
     val range = with(density) { (expanded - collapsed).toPx() }
     SideEffect { if (scrollBehavior.state.heightOffsetLimit != -range) scrollBehavior.state.heightOffsetLimit = -range }
-    val fraction = scrollBehavior.state.collapsedFraction
+    val fraction = { scrollBehavior.state.collapsedFraction }
     val large = MaterialTheme.typography.headlineLargeEmphasized
-    val small = MaterialTheme.typography.titleLargeEmphasized
+    val small = MaterialTheme.typography.titleMediumEmphasized
     val scale = small.fontSize.value / large.fontSize.value
-    var textHeight by remember { mutableIntStateOf(0) }
+    var textHeight by remember { mutableStateOf(0) }
+    var box by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var target by remember { mutableStateOf(Offset.Zero) }
+    val start = MaterialTheme.colorScheme.onSurface
+    val end = TitleBarColors.onPill
 
-    Surface(color = lerp(MaterialTheme.colorScheme.surface, MaterialTheme.colorScheme.surfaceContainer, fraction)) {
-        Box(
-            Modifier.windowInsetsPadding(WindowInsets.statusBars).fillMaxWidth()
-                .height(with(density) { (expanded.toPx() + scrollBehavior.state.heightOffset).toDp() })
-                .clipToBounds(),
-        ) {
-            Row(Modifier.height(collapsed).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                navigationIcon()
-                Spacer(Modifier.weight(1f))
-                actions()
-            }
-            Text(
-                title, style = large, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .padding(end = 36.dp)
-                    .onSizeChanged { textHeight = it.height }
-                    .graphicsLayer {
-                        val s = lerp(1f, scale, fraction)
-                        scaleX = s; scaleY = s
-                        transformOrigin = TransformOrigin(0f, 0f)
-                        // From the bottom left of the tall bar to the middle of the short one, beside the icon.
-                        val bottomY = expanded.toPx() - 20.dp.toPx() - textHeight
-                        val barY = (collapsed.toPx() - textHeight * scale) / 2f
-                        translationX = lerp(20.dp.toPx(), 60.dp.toPx(), fraction)
-                        translationY = lerp(bottomY, barY, fraction)
-                    },
-            )
+    Box(
+        Modifier.statusBarScrim(fraction).windowInsetsPadding(WindowInsets.statusBars).fillMaxWidth()
+            .height(with(density) { (expanded.toPx() + scrollBehavior.state.heightOffset).toDp() })
+            .onGloballyPositioned { box = it },
+    ) {
+        Row(Modifier.fillMaxWidth().height(collapsed).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            BackCircle(back)
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.weight(1f)) { TitlePill(fill = { ((fraction() - 0.4f) / 0.6f) }) {
+                // Where the moving title lands; it takes over at the very end, ellipsized to the pill.
+                Text(
+                    title, style = small, color = end, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .onGloballyPositioned { c -> box?.takeIf { it.isAttached }?.let { target = it.localPositionOf(c, Offset.Zero) } }
+                        .graphicsLayer { alpha = handOver(fraction()) },
+                )
+            } }
+            actions()
         }
+        Text(
+            title, style = large, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .padding(end = 20.dp)
+                .onSizeChanged { textHeight = it.height }
+                .graphicsLayer {
+                    val f = fraction()
+                    val p = (f / 0.85f).coerceIn(0f, 1f)
+                    val s = lerp(1f, scale, p)
+                    scaleX = s; scaleY = s
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    alpha = 1f - handOver(f)
+                    // From the bottom left of the tall bar into the pill, line boxes lined up.
+                    val bottomY = expanded.toPx() - 20.dp.toPx() - textHeight
+                    val landY = target.y + (small.lineHeight.toPx() - textHeight * scale) / 2f
+                    translationX = lerp(20.dp.toPx(), target.x, p)
+                    translationY = lerp(bottomY, landY, p)
+                },
+            color = lerp(start, end, fraction().coerceIn(0f, 1f)),
+        )
     }
 }
+
+/** How far the pill's own title has taken over from the moving one, which is in place by 85% of the way. */
+private fun handOver(fraction: Float) = ((fraction - 0.85f) / 0.15f).coerceIn(0f, 1f)

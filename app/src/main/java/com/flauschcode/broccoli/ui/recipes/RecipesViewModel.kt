@@ -1,6 +1,7 @@
 package com.flauschcode.broccoli.ui.recipes
 
 import androidx.lifecycle.ViewModel
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridState
 import androidx.lifecycle.asFlow
 import androidx.lifecycle.viewModelScope
 import androidx.preference.PreferenceManager
@@ -21,8 +22,12 @@ import android.content.Intent
 import android.net.Uri
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
+import com.flauschcode.broccoli.recipe.cooking.RecipeTimes
 
-data class RecipeFilter(val category: Category, val query: String = "")
+/** [maxMinutes]: only recipes that fit in that much time; null for any. */
+data class RecipeFilter(val category: Category, val query: String = "", val maxMinutes: Int? = null)
 
 /** How the list is ordered. A–Z is how the database returns it. */
 enum class RecipeSort(val key: String) { TITLE("title"), NEWEST("newest"), COOKED("cooked") }
@@ -43,14 +48,38 @@ class RecipesViewModel(graph: ApplicationComponent) : ViewModel() {
     val categories: StateFlow<List<Category>> =
         categoryRepository.findAll().asFlow().stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+    /**
+     * The grid's scroll state lives here so it outlasts the list screen while a recipe is open. The grid remembers
+     * which column each card went in; a fresh state only has the scroll position, so coming back would lay the
+     * columns out again from the middle and then shuffle cards between them on the way back up.
+     */
+    val grid = LazyStaggeredGridState()
+
     val filter = MutableStateFlow(RecipeFilter(preferredCategory()))
 
     val sort = MutableStateFlow(RecipeSort.entries.firstOrNull { it.key == prefs.getString("recipe-sort", null) } ?: RecipeSort.TITLE)
 
+    /** Whether a time limit still shows recipes that have no time written down. */
+    val includeUntimed = MutableStateFlow(prefs.getBoolean("time-include-untimed", false))
+
     val recipes: StateFlow<List<Recipe>?> = filter
-        .flatMapLatest { f -> repository.find(RecipeRepository.SearchCriteria(f.category, f.query.trim())).asFlow() }
+        .map { it.category to it.query.trim() }
+        .distinctUntilChanged()
+        .flatMapLatest { (category, query) -> repository.find(RecipeRepository.SearchCriteria(category, query)).asFlow() }
         .combine(sort) { list, order -> sorted(list, order) }
+        .combine(filter.map { it.maxMinutes }.distinctUntilChanged()) { list, max -> list to max }
+        .combine(includeUntimed) { (list, max), untimed ->
+            if (max == null) list
+            else list.filter { r -> RecipeTimes.minutes(r.preparationTime)?.let { it <= max } ?: untimed }
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setMaxMinutes(minutes: Int?) = filter.update { it.copy(maxMinutes = minutes) }
+
+    fun setIncludeUntimed(include: Boolean) {
+        prefs.edit().putBoolean("time-include-untimed", include).apply()
+        includeUntimed.value = include
+    }
 
     private fun sorted(list: List<Recipe>, order: RecipeSort): List<Recipe> = when (order) {
         RecipeSort.TITLE -> list
@@ -97,6 +126,8 @@ class RecipesViewModel(graph: ApplicationComponent) : ViewModel() {
     fun setCategory(category: Category) = filter.update { it.copy(category = category) }
     fun setQuery(query: String) = filter.update { it.copy(query = query) }
     fun search(term: String) = filter.update { RecipeFilter(all, term) }
+    /** Picking the category that is already chosen goes back to all recipes. */
+    fun toggleCategory(category: Category) = filter.update { it.copy(category = if (it.category == category) all else category) }
     /** Just that category's recipes, as when picking it from the category menu. */
     fun showCategory(category: Category) = filter.update { RecipeFilter(category) }
     fun clear() = filter.update { RecipeFilter(all) }

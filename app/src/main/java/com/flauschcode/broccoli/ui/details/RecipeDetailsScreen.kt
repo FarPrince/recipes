@@ -1,5 +1,20 @@
 package com.flauschcode.broccoli.ui.details
 
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.material3.IconButtonShapes
+import com.flauschcode.broccoli.ui.components.BackCircle
+import com.flauschcode.broccoli.ui.components.TitlePill
+import com.flauschcode.broccoli.ui.components.TitleBarColors
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import com.flauschcode.broccoli.ui.components.statusBarScrim
 import android.content.Intent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -153,6 +168,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
 
+/** The moving title is in place at 85% of the way, leaving the rest for the pill's own title to fade in over it. */
+private fun settle(t: Float) = (t / 0.85f).coerceIn(0f, 1f)
+private fun handOver(t: Float) = ((t - 0.85f) / 0.15f).coerceIn(0f, 1f)
+
 private val stepShapes = listOf(
     MaterialShapes.Cookie4Sided, MaterialShapes.Sunny, MaterialShapes.Cookie6Sided, MaterialShapes.Clover4Leaf,
     MaterialShapes.Pentagon, MaterialShapes.Cookie7Sided, MaterialShapes.SoftBurst, MaterialShapes.Flower,
@@ -174,8 +193,6 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
     val blocks = remember(r.imageName, r.ingredients, r.directions, r.nutritionalValues, r.notes) { blocksFor(r, labels) }
     val headings = blocks.withIndex().filter { it.value.heading != null }
     val messages = LocalMessages.current
-    // Once the photo and title have scrolled away, a bar fades in with the title and the section you are in.
-    val barShown by remember { derivedStateOf { list.firstVisibleItemIndex >= 2 } }
 
     // The toolbar folds into the Cook button when you scroll down, and opens again when you scroll up or reach the top.
     var expandedByScroll by remember { mutableStateOf(true) }
@@ -193,19 +210,27 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
     val toolbarHaptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val topInset = WindowInsets.statusBars.getTop(density) + with(density) { 64.dp.roundToPx() }
-    var titleHeight by remember { mutableIntStateOf(1) }
+    var pageTitle by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // Where the title lands in the pill, in the screen's box, and the height of that line.
+    var landing by remember { mutableStateOf(Offset.Zero) }
+    var landingHeight by remember { mutableIntStateOf(0) }
+    var screenBox by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val hasPhoto = r.imageName.isNotEmpty()
-    // How far the big title has passed under the bar, 0 to 1.
+    // The big title's top on screen, while its item is laid out.
+    fun pageTitleY(): Float? = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }?.let { it.offset + with(density) { 20.dp.toPx() } }
+    // How far the big title has travelled into the pill, 0 to 1: it moves over the last stretch before it reaches it.
     val titleRise by remember(density) {
         derivedStateOf {
-            val header = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }
+            val travel = with(density) { 48.dp.toPx() }
+            val y = pageTitleY()
             when {
-                header != null -> ((topInset - (header.offset + with(density) { 20.dp.toPx() })) / titleHeight).coerceIn(0f, 1f)
+                y != null -> ((landing.y + travel - y) / travel).coerceIn(0f, 1f)
                 list.firstVisibleItemIndex > 1 -> 1f
                 else -> 0f
             }
         }
     }
+    val pillShown by remember { derivedStateOf { titleRise >= 1f } }
     // How filled in the bar's background is: with a photo, once the page reaches the bar; without one, with the title.
     val barFill by remember(density, hasPhoto) {
         derivedStateOf {
@@ -243,7 +268,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
     }
 
     Scaffold(contentWindowInsets = WindowInsets(0)) { _ ->
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().onGloballyPositioned { screenBox = it }) {
             LazyColumn(state = list, contentPadding = PaddingValues(bottom = 120.dp), modifier = Modifier.fillMaxSize().nestedScroll(foldOnScroll)) {
                 itemsIndexed(blocks, key = { i, b -> b.key ?: "b$i" }) { _, block ->
                     when (block) {
@@ -257,7 +282,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                             )
                         }
                         Block.NoPhoto -> Spacer(Modifier.statusBarsPadding().height(56.dp))
-                        Block.Header -> Header(r, hashtag, category) { titleHeight = it }
+                        Block.Header -> Header(r, hashtag, category, hidden = { titleRise > 0f }) { pageTitle = it }
                         is Block.IngredientsTitle -> IngredientsTitle(r, vm, scale) { scale = it }
                         is Block.DirectionsTitle -> SectionTitle(stringResource(R.string.directions), Modifier.padding(horizontal = 20.dp).padding(top = 12.dp))
                         is Block.Sub -> SubHeader(block.title)
@@ -270,43 +295,84 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                 }
             }
 
-            // The bar is tied to the scroll rather than faded in at a threshold: its background fills in as the page
-            // reaches it, the title rises into it as the big title passes beneath, and each section name rolls in as
-            // its heading slides under the bar's edge. The back button is the same button throughout, losing its
-            // floating circle as the bar fills in.
-            val barColor = MaterialTheme.colorScheme.surfaceContainer
-            val circleColor = MaterialTheme.colorScheme.secondaryContainer
-            Box(Modifier.fillMaxWidth().drawBehind { drawRect(barColor, alpha = barFill) }) {
+            // No bar: a round back button and, once the big title has moved up into it, a pill with the title and
+            // the section you are in. The title travels from the page into the pill, shrinking as it goes; each
+            // section name rolls in as its heading slides up to the pill. Tap the pill for the contents.
+            Box(Modifier.fillMaxWidth().statusBarScrim { barFill }) {
                 Row(
-                    Modifier.statusBarsPadding().height(64.dp).clipToBounds().padding(horizontal = 8.dp)
-                        .clickable(enabled = barShown && headings.size >= 2) { outline = true },
+                    Modifier.statusBarsPadding().fillMaxWidth().height(64.dp).padding(horizontal = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(
-                        onClick = back, shapes = IconButtonDefaults.shapes(),
-                        modifier = Modifier.drawBehind { drawCircle(circleColor, radius = 20.dp.toPx(), alpha = 1f - barFill) },
-                    ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
-                    Column(Modifier.weight(1f).padding(start = 4.dp, end = 16.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
-                        Text(
-                            r.title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.graphicsLayer { alpha = titleRise; translationY = (1f - titleRise) * size.height * 1.5f },
-                        )
-                        val (current, incoming) = sections
-                        if (current != null || incoming != null) Box(Modifier.clipToBounds()) {
-                            val style = MaterialTheme.typography.labelMedium
-                            val color = MaterialTheme.colorScheme.primary
-                            Text(
-                                current.orEmpty(), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.graphicsLayer { val k = if (incoming != null) sectionRise else 0f; alpha = 1f - k; translationY = -k * size.height },
-                            )
-                            if (incoming != null) Text(
-                                incoming, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.graphicsLayer { alpha = sectionRise; translationY = (1f - sectionRise) * size.height },
-                            )
+                    BackCircle(back)
+                    Spacer(Modifier.width(8.dp))
+                    Box(Modifier.weight(1f).padding(end = 8.dp)) {
+                        TitlePill(
+                            fill = { (titleRise - 0.3f) / 0.7f },
+                            onClick = if (pillShown && headings.size >= 2) ({ outline = true }) else null,
+                        ) {
+                            Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
+                                Text(
+                                    r.title, style = MaterialTheme.typography.titleMediumEmphasized, color = TitleBarColors.onPill,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .onGloballyPositioned { c ->
+                                            landingHeight = c.size.height
+                                            screenBox?.takeIf { it.isAttached }?.let { landing = it.localPositionOf(c, Offset.Zero) }
+                                        }
+                                        .graphicsLayer { alpha = if (titleRise <= 0f) 0f else handOver(titleRise) },
+                                )
+                                val (current, incoming) = sections
+                                if (current != null || incoming != null) Box(Modifier.clipToBounds()) {
+                                    val style = MaterialTheme.typography.labelMedium
+                                    val color = TitleBarColors.onPill.copy(alpha = 0.8f)
+                                    Text(
+                                        current.orEmpty(), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.graphicsLayer { val k = if (incoming != null) sectionRise else 0f; alpha = 1f - k; translationY = -k * size.height },
+                                    )
+                                    if (incoming != null) Text(
+                                        incoming, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.graphicsLayer { alpha = sectionRise; translationY = (1f - sectionRise) * size.height },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
+
+            // The big title itself on its way up: drawn where the page has it, then shrinking and sliding into the
+            // pill. Lines after the first fold away as it goes, and the pill's own (ellipsized) title takes over at the end.
+            val pageStyle = MaterialTheme.typography.headlineMediumEmphasized
+            val barStyle = MaterialTheme.typography.titleMediumEmphasized
+            val shrink = barStyle.fontSize.value / pageStyle.fontSize.value
+            Text(
+                r.title, style = pageStyle,
+                color = lerp(MaterialTheme.colorScheme.onSurface, TitleBarColors.onPill, settle(titleRise)),
+                modifier = Modifier
+                    // Laid out at exactly the page title's width, so it wraps the same way.
+                    .layout { m, c ->
+                        val w = pageTitle?.layoutInput?.constraints?.maxWidth ?: (c.maxWidth - 40.dp.roundToPx())
+                        val placeable = m.measure(Constraints(minWidth = 0, maxWidth = w))
+                        layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                    }
+                    .graphicsLayer {
+                        val t = titleRise
+                        // It reaches the pill a little before the end, and the pill's own title takes over in place.
+                        val p = settle(t)
+                        alpha = if (t <= 0f) 0f else 1f - handOver(t)
+                        val s = lerp(1f, shrink, p)
+                        scaleX = s; scaleY = s
+                        transformOrigin = TransformOrigin(0f, 0f)
+                        val firstLine = pageTitle?.let { it.getLineBottom(0) - it.getLineTop(0) } ?: size.height
+                        val landY = landing.y + (landingHeight - firstLine * shrink) / 2f
+                        translationX = lerp(20.dp.toPx(), landing.x, p)
+                        translationY = lerp(pageTitleY() ?: landY, landY, p)
+                    }
+                    .drawWithContent {
+                        val firstLine = pageTitle?.getLineBottom(0) ?: size.height
+                        clipRect(bottom = lerp(size.height, firstLine, settle(titleRise))) { this@drawWithContent.drawContent() }
+                    },
+            )
 
             // The toolbar and Cook share one width. Scrolling down folds the toolbar to just its contents button
             // (or ⋮ when the recipe has no sections), and Cook widens into the freed space with its label.
@@ -317,7 +383,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
             val folding = if (hasToc) 3 else 2
             val moreButton: @Composable () -> Unit = {
                 Box {
-                    IconButton(shapes = IconButtonDefaults.shapes(), onClick = { menu = true }, modifier = Modifier.size(slot)) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more)) }
+                    IconButton(shapes = IconButtonShapes(CircleShape, CircleShape), onClick = { menu = true }, modifier = Modifier.size(slot)) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more)) }
                     KitMenu(expanded = menu, onDismiss = { menu = false }) {
                         KitMenuItem(stringResource(R.string.share_action), icon = Icons.Filled.Share, onClick = {
                             menu = false
@@ -378,7 +444,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                     Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (hasToc) {
                             foldingRow()
-                            IconButton(shapes = IconButtonDefaults.shapes(), onClick = { outline = true }, modifier = Modifier.size(slot)) {
+                            IconButton(shapes = IconButtonShapes(CircleShape, CircleShape), onClick = { outline = true }, modifier = Modifier.size(slot)) {
                                 Icon(Icons.AutoMirrored.Filled.Toc, contentDescription = stringResource(R.string.jump_to))
                             }
                         } else {
@@ -418,10 +484,14 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Header(r: Recipe, hashtag: (String) -> Unit, category: (Category) -> Unit, onTitleHeight: (Int) -> Unit) {
+private fun Header(r: Recipe, hashtag: (String) -> Unit, category: (Category) -> Unit, hidden: () -> Boolean, onTitleLayout: (TextLayoutResult) -> Unit) {
     val context = LocalContext.current
     Column(Modifier.padding(horizontal = 20.dp).padding(top = 20.dp)) {
-        Text(r.title, style = MaterialTheme.typography.headlineMediumEmphasized, modifier = (if (r.imageName.isEmpty()) Modifier.sharedTitle(r.recipeId) else Modifier).onSizeChanged { onTitleHeight(it.height.coerceAtLeast(1)) })
+        // Once it starts moving to the pill, the copy drawn over the page takes its place.
+        Text(
+            r.title, style = MaterialTheme.typography.headlineMediumEmphasized, onTextLayout = onTitleLayout,
+            modifier = (if (r.imageName.isEmpty()) Modifier.sharedTitle(r.recipeId) else Modifier).graphicsLayer { alpha = if (hidden()) 0f else 1f },
+        )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             if (r.servings.isNotBlank()) InfoPill(Icons.Outlined.People, r.servings, Modifier.align(Alignment.CenterVertically))
             if (r.preparationTime.isNotBlank()) InfoPill(Icons.Outlined.Schedule, r.preparationTime, Modifier.align(Alignment.CenterVertically))
