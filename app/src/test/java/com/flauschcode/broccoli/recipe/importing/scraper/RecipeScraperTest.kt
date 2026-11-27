@@ -28,7 +28,7 @@ class RecipeScraperTest {
         assertEquals(Ex.URL_CHEFKOCH, r.source)
         assertEquals("1 Portion(en)", r.servings)
         assertEquals("45m", r.preparationTime)
-        assertEquals("20 g Chiasamen\n50 ml Wasser\n190 g Butterersatz oder Margarine, vegan\n200 g Zucker , braun, alternativ Rohrzucker\n2 TL Zuckerrübensirup , alternativ Melasse, Ahornsirup oder Agavendicksaft\n2 Pck. Vanillezucker\n300 g Weizenmehl oder Dinkelmehl, oder gemischt\n4 g Natron\nn. B. Salz\n200 g Blockschokolade , zartbitter oder Schokotröpfchen", r.ingredientsText)
+        assertEquals("20 g Chiasamen\n50 ml Wasser\n190 g Butterersatz oder Margarine, vegan\n200 g Zucker, braun, alternativ Rohrzucker\n2 TL Zuckerrübensirup, alternativ Melasse, Ahornsirup oder Agavendicksaft\n2 Pck. Vanillezucker\n300 g Weizenmehl oder Dinkelmehl, oder gemischt\n4 g Natron\nn. B. Salz\n200 g Blockschokolade, zartbitter oder Schokotröpfchen", r.ingredientsText)
         assertEquals("Serving: 1\nCalories: 4594 kcal\nFat: 225,86g\nCarbohydrates: 540,65g\nProtein: 77,59g", r.nutritionalValues)
         assertEquals("https://img.chefkoch-cdn.de/rezepte/3212051478029180/bilder/1325560/crop-960x540/vegane-chocolate-chip-cookies.jpg", r.imageUrl)
         assert(r.directionsText.startsWith("Den Backofen auf 180 °C Umluft vorheizen."))
@@ -70,7 +70,7 @@ class RecipeScraperTest {
         assertEquals("Delicious Egg Salad for Sandwiches", a.title)
         assertEquals("4", a.servings)
         assertEquals("35m", a.preparationTime)
-        assertEquals("Calories: 344 kcal\nFat: 32 g\nCarbohydrates: 2 g\nProtein: 13 g", a.nutritionalValues)
+        assertEquals("Calories: 344 kcal\nFat: 32 g\nSaturated fat: 6 g\nUnsaturated fat: 0 g\nCarbohydrates: 2 g\nSugar: 1 g\nFiber: 0 g\nProtein: 13 g\nCholesterol: 383 mg\nSodium: 351 mg", a.nutritionalValues)
 
         val b = fromJson(Ex.RECIPE_ARRIFIED_IMAGES, Ex.URL_ARRIFIED_IMAGES)
         assertEquals("Auberginen-Curry mit Reis", b.title)
@@ -165,5 +165,66 @@ class RecipeScraperTest {
         val groups = listOf(HtmlGroup("A", listOf("apples", "pears")), HtmlGroup("B", listOf("bananas")))
         assertNull(SectionAligner.align(listOf("rice", "beans", "corn"), groups))
         assertNotNull(SectionAligner.align(listOf("2 apples", "1 pear", "3 bananas"), listOf(HtmlGroup("A", listOf("2 apples", "1 pear")), HtmlGroup("B", listOf("3 bananas")))))
+    }
+
+    @Test
+    fun wprm_card_notes_nutrition_label_and_repaired_steps() {
+        val r = fixture("wprm_card.html")!!
+        assertEquals("2 tbsp corn flour (corn starch)\nsalt (as needed)\n1½ tbsp tomato sauce (ketchup (adjust as needed))\n1 tbsp butter, melted", r.ingredientsText)
+        // The card's own text: "⅓" instead of the JSON-LD's "?", and the tip on its own line is no longer glued on.
+        assertEquals("Add ⅓ to ½ cup water and cook.\nCook until thick. Tip - use the time to soak the rice.", r.directionsText)
+        assertEquals("Storage\n- Keeps for 3 days.\n- Reheat gently.", r.notes)
+        assertEquals("Calories: 113 kcal\nSodium: 471 mg\nVitamin A: 360 IU", r.nutritionalValues)
+    }
+
+    @Test
+    fun headings_fallback_reads_a_table_and_subsections() {
+        val r = fixture("cocktail_table.html", "https://example.com/cocktails/pina-colada")!!
+        assertEquals("Pina Colada", r.title)
+        assertEquals("60 ml Light gold rum\n80 ml Pineapple juice\n15 ml Lime juice", r.ingredientsText)
+        assertEquals("# Prepare\nPre-chill a glass.\n# Method\nBLEND all ingredients with ice.\nPOUR into the chilled glass.", r.directionsText)
+        assertEquals("https://example.com/img/pina.jpg", r.imageUrl)
+    }
+
+    @Test
+    fun headings_fallback_reads_paragraphs_and_drops_share_buttons() {
+        val r = fixture("plain_blog.html")!!
+        assertEquals("1 Aubergine about 320g\n2 Potatoes about 300g\n# For the tempering\n¼ tspn Mustard Seeds", r.ingredientsText)
+        assertEquals("Peel and cut the potatoes.\nFry the mustard seeds, then add the vegetables.\nGarnish with coriander.", r.directionsText)
+    }
+
+    @Test
+    fun microdata_with_partly_tagged_list() {
+        val r = fixture("microdata_partial.html")!!
+        assertEquals("# For Masala\n1 tbsp Oil\n2 Onions\n2 Tomatoes\n# For Curry\n4-5 tbsp Oil\nTamarind (small lemon size)", r.ingredientsText)
+    }
+
+    @Test
+    fun dotdash_groups_and_glued_json_ld_line() {
+        val r = fixture("dotdash.html")!!
+        assertEquals("# For the breadsticks\n1 cup warm water\n2 tablespoons honey\n3 cups flour\n# For the garlic butter\n1/4 cup butter, melted\n1 teaspoon garlic powder", r.ingredientsText)
+    }
+
+    @Test
+    fun no_headings_no_recipe() {
+        assertNull(scraper.scrape(Jsoup.parse("<html><body><h2>Ingredients</h2><p>Just a story.</p></body></html>"), "https://example.com/"))
+    }
+
+    @Test
+    fun json_ld_shapes_other_importers_handle() {
+        val textValue = fromJson("""{"@type":"Recipe","name":"A","recipeIngredient":[{"@type":"PronounceableText","textValue":"1 cup flour"}],
+            "recipeInstructions":{"1":{"@type":"HowToStep","text":"Second"},"0":{"@type":"HowToStep","text":"First"}}}""", "https://example.com/")
+        assertEquals("1 cup flour", textValue.ingredientsText)
+        assertEquals("First\nSecond", textValue.directionsText)
+
+        val listItems = fromJson("""{"@type":"Recipe","name":"B","recipeInstructions":{"@type":"ItemList","itemListElement":[
+            {"@type":"ListItem","position":1,"item":"Mix &amp;amp; stir"},{"@type":"HowToStep","text":["Bake","until golden"]}]}}""", "https://example.com/")
+        assertEquals("Mix & stir\nBake until golden", listItems.directionsText)
+
+        val jsonString = fromJson("""{"@type":"Recipe","name":"C","recipeInstructions":"[{\"@type\":\"HowToStep\",\"text\":\"Only step\"}]"}""", "https://example.com/")
+        assertEquals("Only step", jsonString.directionsText)
+
+        val sectionItem = fromJson("""{"@type":"Recipe","name":"D","recipeInstructions":[{"@type":"HowToSection","name":"Dough","item":[{"@type":"HowToStep","text":"Knead"}]}]}""", "https://example.com/")
+        assertEquals("# Dough\nKnead", sectionItem.directionsText)
     }
 }

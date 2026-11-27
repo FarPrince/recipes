@@ -39,7 +39,11 @@ public class RecipeImportService {
         return CompletableFuture.supplyAsync(() -> {
             Document document;
             try {
-                document = Jsoup.connect(url).userAgent(USER_AGENT).timeout(20_000).get();
+                // Headers a browser sends; some sites refuse requests without them.
+                document = Jsoup.connect(url).userAgent(USER_AGENT).timeout(20_000)
+                        .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8")
+                        .header("Accept-Language", java.util.Locale.getDefault().toLanguageTag() + ",en;q=0.8")
+                        .get();
             } catch (IOException e) {
                 throw new CompletionException(e);
             }
@@ -71,6 +75,7 @@ public class RecipeImportService {
         recipe.setIngredients(scraped.getIngredientsText());
         recipe.setDirections(scraped.getDirectionsText());
         recipe.setNutritionalValues(scraped.getNutritionalValues());
+        recipe.setNotes(scraped.getNotes());
         recipe.setSource(scraped.getSource());
 
         if (scraped.getImageUrl() != null) {

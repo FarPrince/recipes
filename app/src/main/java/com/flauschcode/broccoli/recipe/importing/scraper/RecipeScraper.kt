@@ -6,7 +6,8 @@ import java.net.URI
 
 /**
  * Reads a recipe from a page: JSON-LD first (every ld+json block is tried, a broken one is skipped), microdata as a
- * fallback, then section headers from the page's HTML where the structured data has none.
+ * fallback, then the page's own headings. The recipe card's HTML then adds notes, the full nutrition label and
+ * section headers where the structured data has none.
  */
 class RecipeScraper @JvmOverloads constructor(
     labels: NutritionLabels,
@@ -14,6 +15,7 @@ class RecipeScraper @JvmOverloads constructor(
 ) {
     private val jsonLd = JsonLdRecipeParser(labels)
     private val microdata = MicrodataParser()
+    private val headings = HeadingRecipeParser()
 
     fun scrape(document: Document, url: String): ScrapedRecipe? {
         val recipe = document.select("script[type=application/ld+json]").asSequence()
@@ -22,13 +24,14 @@ class RecipeScraper @JvmOverloads constructor(
             .map { jsonLd.parse(it, url) }
             .firstOrNull()
             ?: microdata.parse(document, url)
+            ?: headings.parse(document, url)
             ?: return null
 
-        return recipe.copy(
-            ingredients = withSections(document, Part.INGREDIENTS, recipe.ingredients),
-            directions = withSections(document, Part.DIRECTIONS, recipe.directions),
-            imageUrl = recipe.imageUrl?.let { resolve(url, it) },
-        )
+        return RecipeCards.enrich(document, recipe).let { r -> r.copy(
+            ingredients = withSections(document, Part.INGREDIENTS, r.ingredients),
+            directions = withSections(document, Part.DIRECTIONS, r.directions),
+            imageUrl = r.imageUrl?.let { resolve(url, it) },
+        ) }
     }
 
     private fun withSections(document: Document, part: Part, lines: List<String>): List<String> {

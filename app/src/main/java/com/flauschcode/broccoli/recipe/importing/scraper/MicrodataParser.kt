@@ -10,8 +10,8 @@ internal class MicrodataParser {
 
     fun parse(document: Document, url: String): ScrapedRecipe? {
         val root = document.selectFirst("[itemscope][itemtype~=(?i)schema\\.org/Recipe]") ?: return null
-        val ingredients = props(root, "recipeIngredient").ifEmpty { props(root, "ingredients") }
-            .map { value(it) }.filter { it.isNotEmpty() }
+        val tagged = props(root, "recipeIngredient").ifEmpty { props(root, "ingredients") }
+        val ingredients = (untaggedListItems(tagged) ?: tagged.map { value(it) }.filter { it.isNotEmpty() }).map(Text::tidyIngredient)
         val directions = props(root, "recipeInstructions").flatMap { el ->
             val items = el.select("li")
             if (items.isNotEmpty()) items.map { it.text().trim() }
@@ -32,6 +32,27 @@ internal class MicrodataParser {
             },
             source = url,
         )
+    }
+
+    /**
+     * Some hand-written cards tag only part of their ingredient list, so the lists that hold the tagged items are read
+     * whole instead, with bold lines between the items as section headers. Null when that finds nothing more.
+     */
+    private fun untaggedListItems(tagged: List<Element>): List<String>? {
+        val lists = tagged.mapNotNull { it.closest("ul, ol") }.distinct()
+        if (lists.isEmpty()) return null
+        val lines = lists.flatMap { list ->
+            list.children().mapNotNull { child ->
+                val text = Text.clean(child.text())
+                when {
+                    text.isEmpty() -> null
+                    child.tagName() == "li" -> Text.stripBullet(text)
+                    child.tagName() in setOf("b", "strong", "h3", "h4", "h5", "p", "span") -> Text.header(text)
+                    else -> null
+                }
+            }
+        }
+        return lines.takeIf { l -> l.count { !it.startsWith("# ") } > tagged.size }
     }
 
     /** Properties of [root] itself, not of nested items such as a nested HowToStep or the author. */

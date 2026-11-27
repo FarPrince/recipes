@@ -9,6 +9,7 @@ data class ScrapedRecipe(
     val ingredients: List<String> = emptyList(),
     val directions: List<String> = emptyList(),
     val nutritionalValues: String = "",
+    val notes: String = "",
     val imageUrl: String? = null,
     val source: String = "",
 ) {
@@ -18,3 +19,24 @@ data class ScrapedRecipe(
 
 /** Labels for nutrition lines, keyed by the schema.org property (`servingSize`, `calories`, ...). */
 typealias NutritionLabels = Map<String, String>
+
+/** Every NutritionInformation property, in the order nutrition labels print them. Translated labels override these. */
+object NutritionFields {
+    val ENGLISH: NutritionLabels = linkedMapOf(
+        "servingSize" to "Serving",
+        "calories" to "Calories",
+        "fatContent" to "Fat",
+        "saturatedFatContent" to "Saturated fat",
+        "unsaturatedFatContent" to "Unsaturated fat",
+        "transFatContent" to "Trans fat",
+        "carbohydrateContent" to "Carbohydrates",
+        "sugarContent" to "Sugar",
+        "fiberContent" to "Fiber",
+        "proteinContent" to "Protein",
+        "cholesterolContent" to "Cholesterol",
+        "sodiumContent" to "Sodium",
+    )
+
+    /** All fields, in [ENGLISH] order, with [labels] taking precedence. */
+    fun merged(labels: NutritionLabels): NutritionLabels = LinkedHashMap(ENGLISH).apply { putAll(labels) }
+}

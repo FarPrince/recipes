@@ -130,6 +130,12 @@ object SectionExtractors {
         ContainerSectionExtractor(".tasty-recipes-ingredients-body, .tasty-recipes-ingredients", ".tasty-recipes-instructions-body, .tasty-recipes-instructions"),
         // Mediavine Create
         ContainerSectionExtractor(".mv-create-ingredients", ".mv-create-instructions"),
+        // Dotdash Meredith (Simply Recipes, The Spruce Eats, Allrecipes, Serious Eats, ...)
+        ContainerSectionExtractor(
+            ".mm-recipes-structured-ingredients, .structured-ingredients",
+            ".mm-recipes-steps, .structured-project__steps",
+            headings = ".mm-recipes-structured-ingredients__list-heading, .structured-ingredients__list-heading, h3, h4",
+        ),
         // Cooked, Zip Recipes, WordPress block recipes and friends
         ContainerSectionExtractor(".cooked-recipe-ingredients, .zrdn-ingredients-list, .recipe-ingredients, .ingredients", ".cooked-recipe-directions, .zrdn-instructions-list, .recipe-instructions, .instructions"),
         GenericSectionExtractor(),

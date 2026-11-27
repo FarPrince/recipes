@@ -42,7 +42,8 @@ internal object JsonLd {
         null, JsonNull -> null
         is JsonPrimitive -> element.contentOrNull
         is JsonArray -> element.firstNotNullOfOrNull { string(it) }
-        is JsonObject -> string(element["@value"]) ?: string(element["text"]) ?: string(element["name"])
+        // PronounceableText and other Text subtypes wrap the string in textValue.
+        is JsonObject -> string(element["@value"]) ?: string(element["textValue"]) ?: string(element["text"]) ?: string(element["name"])
     }
 
     fun list(element: JsonElement?): List<JsonElement> = when (element) {

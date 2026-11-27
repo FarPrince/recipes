@@ -23,6 +23,6 @@ public class DurationFormatter {
             stringBuilder.append(minutes).append("m");
         }
 
-        return stringBuilder.toString();
+        return stringBuilder.toString().trim();
     }
 }
