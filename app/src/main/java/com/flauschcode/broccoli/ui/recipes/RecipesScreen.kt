@@ -12,15 +12,7 @@ import com.flauschcode.broccoli.ui.components.DismissButton
 import com.flauschcode.broccoli.ui.components.KitMenu
 import com.flauschcode.broccoli.ui.components.KitMenuItem
 import com.flauschcode.broccoli.ui.components.SlideButton
-import com.flauschcode.broccoli.ui.components.Pill
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.isImeVisible
-import androidx.compose.material3.FabPosition
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
@@ -69,6 +61,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -112,7 +106,6 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
     val categories by vm.categories.collectAsState()
     var importing by rememberSaveable { mutableStateOf(false) }
     val grid = rememberLazyStaggeredGridState()
-    val scrolled by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 0 } }
 
     val scrolledDown by remember { derivedStateOf { grid.firstVisibleItemIndex >= 4 } }
     val filtered = filter.query.isNotBlank() || filter.category != vm.all
@@ -120,7 +113,17 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
 
     Scaffold(
         topBar = {
-            TopLevelBar(onSettings = settings) {
+            TopLevelBar(
+                onSettings = settings,
+                actions = {
+                    IconButton(onClick = { importing = true }, shapes = IconButtonDefaults.shapes()) {
+                        Icon(Icons.Filled.Link, contentDescription = stringResource(R.string.import_from_web))
+                    }
+                    IconButton(onClick = create, shapes = IconButtonDefaults.shapes()) {
+                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_recipe))
+                    }
+                },
+            ) {
                 Text(stringResource(R.string.recipes), style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.padding(start = 4.dp))
             }
         },
@@ -142,20 +145,6 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
                 }
             }
         },
-        // As in PCRM: at the top New recipe is the wide one; scrolled down, Import widens instead.
-        floatingActionButton = {
-            AnimatedVisibility(
-                !WindowInsets.isImeVisible,
-                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
-                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it },
-            ) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-                    Pill(Icons.Filled.Link, stringResource(R.string.import_from_web), { importing = true }, expanded = scrolled)
-                    Pill(Icons.Filled.Add, stringResource(R.string.new_recipe), create, primary = true, expanded = !scrolled)
-                }
-            }
-        },
-        floatingActionButtonPosition = FabPosition.Center,
     ) { padding ->
         LazyVerticalStaggeredGrid(
             state = grid,

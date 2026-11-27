@@ -161,12 +161,17 @@ fun InfoRow(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
  * and the settings button always in the same place on the right.
  */
 @Composable
-fun TopLevelBar(onSettings: () -> Unit, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+fun TopLevelBar(
+    onSettings: () -> Unit, modifier: Modifier = Modifier,
+    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
     Row(
         modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).statusBarsPadding().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp).height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = content)
+        actions()
         IconButton(onClick = onSettings, shapes = IconButtonDefaults.shapes(), modifier = Modifier.padding(start = 4.dp)) {
             Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
         }

@@ -2,7 +2,6 @@ package com.flauschcode.broccoli.ui.components
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -26,7 +25,6 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -61,37 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
-
-// --- Floating pill buttons, as in PCRM ---
-
-/** The colours of a floating button: the main one in the primary container, the others a raised surface. */
-@Composable
-private fun pillColors(primary: Boolean): Pair<Color, Color> {
-    val c = MaterialTheme.colorScheme
-    return if (primary) c.primaryContainer to c.onPrimaryContainer else c.surfaceContainerHighest to c.onSurface
-}
-
-/** A floating button: round with only its icon, or wide with [label] beside it while [expanded]. */
-@Composable
-fun Pill(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, primary: Boolean = false, expanded: Boolean = false) {
-    val haptic = LocalHapticFeedback.current
-    val (bg, fg) = pillColors(primary)
-    Surface(
-        onClick = { haptic.performHapticFeedback(HapticFeedbackType.VirtualKey); onClick() },
-        shape = CircleShape, shadowElevation = 3.dp, color = bg, contentColor = fg, modifier = modifier,
-    ) {
-        Row(
-            Modifier.height(56.dp).padding(horizontal = 16.dp).animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec()),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, contentDescription = if (expanded) null else label)
-            if (expanded) {
-                Spacer(Modifier.width(10.dp))
-                Text(label, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            }
-        }
-    }
-}
 
 // --- Popup menus, as in PCRM: a card that grows out of its button while the page behind dims ---
 
