@@ -66,7 +66,7 @@ class EditorViewModel(graph: ApplicationComponent, private val route: EditorRout
         private set
     var message by mutableStateOf<Int?>(null)
 
-    private var snapshot = ""
+    private var snapshot by mutableStateOf("")
     private var newImageName: String? = null
     private var oldImageName: String? = null
     private var saved = false

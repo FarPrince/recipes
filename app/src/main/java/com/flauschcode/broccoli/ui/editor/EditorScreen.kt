@@ -111,7 +111,8 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? -> uri?.let(vm::photoPicked) }
 
     fun tryClose() { if (vm.dirty) discard = true else close() }
-    BackHandler { tryClose() }
+    // Only catch back when there are changes to lose, so a clean editor keeps the predictive back animation.
+    BackHandler(enabled = vm.dirty) { tryClose() }
 
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
