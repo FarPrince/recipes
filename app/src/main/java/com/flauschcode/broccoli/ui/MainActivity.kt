@@ -20,6 +20,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateDp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import com.flauschcode.broccoli.ui.components.LocalPopupHost
+import com.flauschcode.broccoli.ui.components.PopupHost
+import com.flauschcode.broccoli.ui.components.PopupLayer
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import com.flauschcode.broccoli.ui.components.LocalNavAnimatedScope
@@ -117,7 +124,8 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
     val snackbar = remember { SnackbarHostState() }
     val appScope = rememberCoroutineScope()
     val messages = remember { AppMessages(appScope, snackbar) }
-    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalMessages provides messages) {
+    val popups = remember { PopupHost() }
+    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalMessages provides messages, LocalPopupHost provides popups) {
     Box(Modifier.fillMaxSize()) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
         SharedTransitionLayout {
@@ -128,7 +136,9 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
             // predictive back the page stays solid, shrinks towards 90% with the finger and fades only at the end.
             enterTransition = { fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 0.94f) },
             exitTransition = { fadeOut(tween(400)) + scaleOut(tween(400), targetScale = 1.04f) },
-            popEnterTransition = { fadeIn(tween(400)) + scaleIn(tween(400), initialScale = 1.04f) },
+            // Going back, the page underneath is already there in full (no fade), settling from 96%, while the
+            // page on top rounds its corners, follows the finger down to 90% and fades only at the very end.
+            popEnterTransition = { scaleIn(tween(400), initialScale = 0.96f) },
             popExitTransition = { scaleOut(tween(400), targetScale = 0.9f) + fadeOut(tween(100, delayMillis = 300)) },
         ) {
             page<RecipesRoute> {
@@ -184,11 +194,18 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
         else -> 16.dp
     }
     SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = bottom))
+    PopupLayer(popups)
     }
     }
 }
 
 /** A destination that hands its transition scope down, for the shared recipe photo. */
 private inline fun <reified T : Any> NavGraphBuilder.page(noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit) =
-    composable<T> { entry -> CompositionLocalProvider(LocalNavAnimatedScope provides this) { content(entry) } }
+    composable<T> { entry ->
+        // A page on its way out has rounded corners, so the one being swiped away looks like a card.
+        val corner by transition.animateDp(label = "corner") { if (it == EnterExitState.PostExit) 32.dp else 0.dp }
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(corner))) {
+            CompositionLocalProvider(LocalNavAnimatedScope provides this@composable) { content(entry) }
+        }
+    }
 

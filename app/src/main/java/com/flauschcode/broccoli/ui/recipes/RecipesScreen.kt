@@ -12,6 +12,15 @@ import com.flauschcode.broccoli.ui.components.DismissButton
 import com.flauschcode.broccoli.ui.components.KitMenu
 import com.flauschcode.broccoli.ui.components.KitMenuItem
 import com.flauschcode.broccoli.ui.components.SlideButton
+import com.flauschcode.broccoli.ui.components.Pill
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.material3.FabPosition
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
@@ -58,8 +67,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FloatingActionButtonMenu
-import androidx.compose.material3.FloatingActionButtonMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -67,9 +74,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleFloatingActionButton
-import androidx.compose.material3.ToggleFloatingActionButtonDefaults.animateIcon
-import androidx.compose.material3.animateFloatingActionButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -100,17 +104,15 @@ import com.flauschcode.broccoli.ui.components.SearchPill
 import com.flauschcode.broccoli.ui.components.TopLevelBar
 import com.flauschcode.broccoli.ui.theme.CardShape
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit, importUrl: (String) -> Unit, settings: () -> Unit, editCategories: () -> Unit) {
     val filter by vm.filter.collectAsState()
     val recipes by vm.recipes.collectAsState()
     val categories by vm.categories.collectAsState()
-    var fabOpen by rememberSaveable { mutableStateOf(false) }
     var importing by rememberSaveable { mutableStateOf(false) }
     val grid = rememberLazyStaggeredGridState()
-    val fabVisible by remember { derivedStateOf { grid.firstVisibleItemIndex == 0 || !grid.isScrollInProgress } }
-
-    BackHandler(fabOpen) { fabOpen = false }
+    val scrolled by remember { derivedStateOf { grid.firstVisibleItemIndex > 0 || grid.firstVisibleItemScrollOffset > 0 } }
 
     val scrolledDown by remember { derivedStateOf { grid.firstVisibleItemIndex >= 4 } }
     val filtered = filter.query.isNotBlank() || filter.category != vm.all
@@ -127,47 +129,33 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, create: () -> Unit
             Column(Modifier.background(MaterialTheme.colorScheme.surface).windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))) {
                 FilterRow(vm, filter, categories, editCategories)
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    SlideButton(
+                        scrolledDown, Icons.Filled.ArrowUpward, stringResource(R.string.scroll_to_top),
+                        onClick = { scope.launch { grid.animateScrollToItem(0) } },
+                    )
                     SlideButton(filtered, Icons.Filled.Close, stringResource(R.string.clear_filters), onClick = vm::clear)
                     SearchPill(
                         value = filter.query, onValueChange = vm::setQuery,
                         placeholder = stringResource(R.string.search_in, filter.category.name.trim()),
                         modifier = Modifier.weight(1f),
                     )
-                    SlideButton(
-                        scrolledDown, Icons.Filled.ArrowUpward, stringResource(R.string.scroll_to_top),
-                        onClick = { scope.launch { grid.animateScrollToItem(0) } }, fromStart = false,
-                    )
                 }
             }
         },
+        // As in PCRM: at the top New recipe is the wide one; scrolled down, Import widens instead.
         floatingActionButton = {
-            FloatingActionButtonMenu(
-                expanded = fabOpen,
-                button = {
-                    ToggleFloatingActionButton(
-                        checked = fabOpen,
-                        onCheckedChange = { fabOpen = it },
-                        modifier = Modifier
-                            .animateFloatingActionButton(visible = fabVisible || fabOpen, alignment = Alignment.BottomEnd)
-                            .semantics { stateDescription = if (fabOpen) "Expanded" else "Collapsed"; contentDescription = "Add recipe" },
-                    ) {
-                        val painter = if (checkedProgress > 0.5f) rememberVectorPainter(Icons.Filled.Close) else rememberVectorPainter(Icons.Filled.Add)
-                        Icon(painter, contentDescription = null, modifier = Modifier.animateIcon({ checkedProgress }))
-                    }
-                },
+            AnimatedVisibility(
+                !WindowInsets.isImeVisible,
+                enter = fadeIn(MaterialTheme.motionScheme.defaultEffectsSpec()) + slideInVertically(MaterialTheme.motionScheme.defaultSpatialSpec()) { it },
+                exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) + slideOutVertically(MaterialTheme.motionScheme.fastSpatialSpec()) { it },
             ) {
-                FloatingActionButtonMenuItem(
-                    onClick = { fabOpen = false; importing = true },
-                    icon = { Icon(Icons.Filled.Link, contentDescription = null) },
-                    text = { Text(stringResource(R.string.import_from_web)) },
-                )
-                FloatingActionButtonMenuItem(
-                    onClick = { fabOpen = false; create() },
-                    icon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                    text = { Text(stringResource(R.string.new_recipe)) },
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
+                    Pill(Icons.Filled.Link, stringResource(R.string.import_from_web), { importing = true }, expanded = scrolled)
+                    Pill(Icons.Filled.Add, stringResource(R.string.new_recipe), create, primary = true, expanded = !scrolled)
+                }
             }
         },
+        floatingActionButtonPosition = FabPosition.Center,
     ) { padding ->
         LazyVerticalStaggeredGrid(
             state = grid,
@@ -230,11 +218,11 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
             )
             KitMenu(expanded = menu, onDismiss = { menu = false }) {
                 categories.forEach { c ->
-                    KitMenuItem(c.name.trim(), onClick = { menu = false; vm.setCategory(c) }, selected = c == selectedCategory, showTick = true)
+                    KitMenuItem(c.name.trim(), onClick = { menu = false; vm.setCategory(c) }, selected = c == selectedCategory)
                 }
                 if (categories.isEmpty()) KitMenuItem(stringResource(R.string.no_categories_message), onClick = {}, enabled = false)
                 HorizontalDivider(Modifier.padding(vertical = 4.dp, horizontal = 12.dp))
-                KitMenuItem(stringResource(R.string.edit_categories), icon = Icons.Filled.Edit, showTick = categories.isNotEmpty(), onClick = { menu = false; editCategories() })
+                KitMenuItem(stringResource(R.string.edit_categories), icon = Icons.Filled.Edit, onClick = { menu = false; editCategories() })
             }
         }
         FilterChip(
@@ -259,7 +247,7 @@ fun RecipeCard(recipe: Recipe, images: RecipeImageService, onClick: () -> Unit, 
         val hasImage = recipe.imageName.isNotEmpty()
         if (hasImage) {
             Box {
-                RecipeImage(recipe.imageName, images, Modifier.fillMaxWidth().aspectRatio(4f / 3f).sharedPhoto(recipe.recipeId))
+                RecipeImage(recipe.imageName, images, Modifier.fillMaxWidth().aspectRatio(4f / 3f).sharedPhoto(recipe.recipeId, joinWhenEntering = false))
                 if (recipe.isFavorite) FavoriteBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
             }
         }

@@ -160,7 +160,6 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
                             tint = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).size(28.dp),
                         )
-                    }
                     KitMenu(expanded = photoMenu, onDismiss = { photoMenu = false }) {
                         KitMenuItem(stringResource(R.string.take_photo), icon = Icons.Filled.CameraAlt, onClick = {
                             photoMenu = false
@@ -174,6 +173,7 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
                         if (vm.imageName.isNotEmpty()) KitMenuItem(stringResource(R.string.remove_photo), icon = Icons.Filled.Delete, destructive = true, onClick = {
                             photoMenu = false; vm.removePhoto()
                         })
+                    }
                     }
                 }
 

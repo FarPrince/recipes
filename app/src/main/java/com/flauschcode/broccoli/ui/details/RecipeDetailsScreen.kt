@@ -209,25 +209,14 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                 colors = FloatingToolbarDefaults.vibrantFloatingToolbarColors(),
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().offset(y = (-16).dp),
             ) {
-                IconToggleButton(shapes = IconButtonDefaults.toggleableShapes(), checked = r.isFavorite, onCheckedChange = { vm.toggleFavorite() }) {
-                    Icon(
-                        if (r.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                        contentDescription = stringResource(if (r.isFavorite) R.string.remove_from_favorite_action else R.string.mark_as_favorite_action),
-                    )
-                }
-                if (headings.size >= 2) IconButton(shapes = IconButtonDefaults.shapes(), onClick = { outline = true }) {
-                    Icon(Icons.AutoMirrored.Filled.Toc, contentDescription = stringResource(R.string.jump_to))
-                }
-                IconButton(shapes = IconButtonDefaults.shapes(), onClick = { vm.shareText()?.let { context.startActivity(Intent.createChooser(it, null)) } }) {
-                    Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.share_action))
-                }
-                IconButton(shapes = IconButtonDefaults.shapes(), onClick = edit) { Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit_action)) }
-                FilledIconButton(onClick = cook, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(width = 64.dp, height = 48.dp)) {
-                    Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.cook_action))
-                }
+                // Left to right: more, edit, cook, favourite, contents.
                 Box {
                     IconButton(shapes = IconButtonDefaults.shapes(), onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more)) }
                     KitMenu(expanded = menu, onDismiss = { menu = false }) {
+                        KitMenuItem(stringResource(R.string.share_action), icon = Icons.Filled.Share, onClick = {
+                            menu = false
+                            vm.shareText()?.let { context.startActivity(Intent.createChooser(it, null)) }
+                        })
                         KitMenuItem(stringResource(R.string.share_as_file_action), icon = Icons.Outlined.Description, onClick = {
                             menu = false
                             scope.launch {
@@ -247,6 +236,19 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                             }
                         })
                     }
+                }
+                IconButton(shapes = IconButtonDefaults.shapes(), onClick = edit) { Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit_action)) }
+                FilledIconButton(onClick = cook, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(width = 64.dp, height = 48.dp)) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.cook_action))
+                }
+                IconToggleButton(shapes = IconButtonDefaults.toggleableShapes(), checked = r.isFavorite, onCheckedChange = { vm.toggleFavorite() }) {
+                    Icon(
+                        if (r.isFavorite) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
+                        contentDescription = stringResource(if (r.isFavorite) R.string.remove_from_favorite_action else R.string.mark_as_favorite_action),
+                    )
+                }
+                if (headings.size >= 2) IconButton(shapes = IconButtonDefaults.shapes(), onClick = { outline = true }) {
+                    Icon(Icons.AutoMirrored.Filled.Toc, contentDescription = stringResource(R.string.jump_to))
                 }
             }
         }

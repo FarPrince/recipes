@@ -78,51 +78,6 @@ fun DismissButton(onClick: () -> Unit, text: String = stringResource(android.R.s
     TextButton(onClick = onClick, shapes = ButtonDefaults.shapes()) { Text(text) }
 }
 
-/** The one menu style: 28dp corners on the high container, 8dp inside. */
-@Composable
-fun KitMenu(expanded: Boolean, onDismiss: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    DropdownMenu(
-        expanded = expanded, onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(Corner.xl),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = modifier.padding(horizontal = 8.dp),
-        content = content,
-    )
-}
-
-/**
- * A 48dp menu row with 20dp corners. The chosen one is filled with secondaryContainer and ticked; every row keeps
- * room for the tick so the labels line up.
- */
-@Composable
-fun KitMenuItem(
-    text: String, onClick: () -> Unit, icon: ImageVector? = null, selected: Boolean = false,
-    destructive: Boolean = false, enabled: Boolean = true, showTick: Boolean = false,
-) {
-    val color = when {
-        !enabled -> MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
-        destructive -> MaterialTheme.colorScheme.error
-        selected -> MaterialTheme.colorScheme.onSecondaryContainer
-        else -> MaterialTheme.colorScheme.onSurface
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(48.dp)
-            .clip(RoundedCornerShape(Corner.lgPlus))
-            .background(if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        if (showTick) Box(Modifier.size(20.dp)) { if (selected) Icon(Icons.Filled.Check, null, tint = color, modifier = Modifier.size(20.dp)) }
-        if (icon != null) Icon(icon, null, tint = color, modifier = Modifier.size(20.dp))
-        Text(text, color = color, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.size(8.dp))
-    }
-}
-
 /** Facts that are not buttons (servings, time): a quiet pill with no press state. */
 @Composable
 fun InfoPill(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
