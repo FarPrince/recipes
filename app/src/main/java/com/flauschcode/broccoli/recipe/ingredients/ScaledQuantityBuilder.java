@@ -12,16 +12,13 @@ public class ScaledQuantityBuilder {
         quantity = quantity.replace(",",".");
 
         try {
-            if (isRange(quantity)) {
-                String[] ranges = quantity.split("-");
-
-                if (ranges.length != 2) {
-                    throw new NumberFormatException(quantity + " is not a valid range.");
-                }
-
-                String first = scale(ranges[0], scaleFactor);
-                String second = scale(ranges[1], scaleFactor);
-                return first + "-" + second;
+            java.util.regex.Matcher range = RANGE.matcher(quantity);
+            if (range.matches()) {
+                String first = scale(range.group(1), scaleFactor);
+                String second = scale(range.group(3), scaleFactor);
+                // Word separators keep their spaces: "2 to 3" scales to "4 to 6".
+                String separator = range.group(2).trim();
+                return first + (separator.length() > 1 ? " " + separator + " " : "-") + second;
             }
 
             return scale(quantity, scaleFactor);
@@ -49,9 +46,7 @@ public class ScaledQuantityBuilder {
         return prettyPrint(q * scaleFactor);
     }
 
-    private boolean isRange(String quantity) {
-        return quantity.matches("[^-]+-[^-]+");
-    }
+    private static final java.util.regex.Pattern RANGE = java.util.regex.Pattern.compile("([^-–]+?)(\\s*[-–]\\s*|\\s+(?:to|bis)\\s+)([^-–]+)");
 
     private boolean isMixedInteger(String quantity) {
         return quantity.matches("\\d+ \\d+/\\d+");

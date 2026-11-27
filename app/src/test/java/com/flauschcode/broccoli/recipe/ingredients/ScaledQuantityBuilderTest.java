@@ -79,4 +79,11 @@ public class ScaledQuantityBuilderTest {
         assertThat(scaled,  is("3-5"));
     }
 
+
+    @Test
+    public void scale_worded_range_quantity() {
+        assertThat(scaledQuantityBuilder.from("2 to 3", 2f), is("4 to 6"));
+        assertThat(scaledQuantityBuilder.from("1 – 2", 2f), is("2-4"));
+        assertThat(scaledQuantityBuilder.from("1/2 bis 1", 2f), is("1 bis 2"));
+    }
 }

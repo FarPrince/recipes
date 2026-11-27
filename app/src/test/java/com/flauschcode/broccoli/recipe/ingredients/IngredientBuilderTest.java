@@ -104,6 +104,15 @@ public class IngredientBuilderTest {
         assertThat(ingredients, hasItem(new Ingredient("1 - 1.5", " Zwiebeln")));
     }
 
+    @Test
+    public void worded_ranges_should_be_detected() {
+        ingredients = IngredientBuilder.from("2 to 3 tbsp oil, as needed\n1 – 2 cups water\n2 tomatoes\n1/2 bis 1 TL Salz");
+        assertThat(ingredients, hasItem(new Ingredient("2 to 3", " tbsp oil, as needed")));
+        assertThat(ingredients, hasItem(new Ingredient("1 – 2", " cups water")));
+        assertThat(ingredients, hasItem(new Ingredient("2", " tomatoes")));
+        assertThat(ingredients, hasItem(new Ingredient("1/2 bis 1", " TL Salz")));
+    }
+
     // see https://github.com/flauschtrud/broccoli/issues/157
     @Test
     public void mixed_integer_ranges_should_be_detected() {
