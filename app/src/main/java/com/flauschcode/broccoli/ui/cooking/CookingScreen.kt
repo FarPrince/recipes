@@ -87,6 +87,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import com.flauschcode.broccoli.R
 import com.flauschcode.broccoli.recipe.Recipe
 import com.flauschcode.broccoli.recipe.sections.RecipeSections
+import com.flauschcode.broccoli.recipe.ingredients.StepIngredients
 import com.flauschcode.broccoli.ui.components.SegBlock
 import com.flauschcode.broccoli.ui.components.ShapeBadge
 import com.flauschcode.broccoli.ui.details.RecipeDetailsViewModel
@@ -171,8 +172,12 @@ fun CookingScreen(id: Long, close: () -> Unit) {
                     Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
                         when (val page = pages[index]) {
                             CookPage.Ingredients -> IngredientsPage(r, ingredientSections, scale, vm)
-                            is CookPage.Step -> StepPage(page, pages.count { it is CookPage.Step }) { secondsLabel, seconds ->
-                                startTimer("${r.title.trim()} · $secondsLabel", seconds)
+                            is CookPage.Step -> {
+                                StepPage(page, pages.count { it is CookPage.Step }) { secondsLabel, seconds ->
+                                    startTimer("${r.title.trim()} · $secondsLabel", seconds)
+                                }
+                                val uses = remember(page, ingredientSections) { StepIngredients.find(page.text, ingredientSections, page.section) }
+                                StepUses(r, uses, scale, vm)
                             }
                         }
                     }
@@ -245,6 +250,34 @@ private fun StepPage(page: CookPage.Step, total: Int, startTimer: (String, Long)
     Text(page.text, style = MaterialTheme.typography.headlineSmall)
     val label = page.section ?: stringResource(R.string.step_of, page.number, total)
     StepTimerChips(page.text, label, startTimer, Modifier.padding(top = 16.dp))
+}
+
+/** The ingredients this step mentions, scaled like the ingredients page and ticked in step with it. */
+@Composable
+private fun StepUses(r: Recipe, uses: List<StepIngredients.Hit>, scale: Float, vm: RecipeDetailsViewModel) {
+    if (uses.isEmpty()) return
+    val haptics = LocalHapticFeedback.current
+    Text(
+        stringResource(R.string.step_uses), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 24.dp, bottom = 8.dp),
+    )
+    uses.forEachIndexed { n, hit ->
+        val key = IngredientTicks.key(hit.section, hit.index, hit.ingredient.text)
+        val ticked = IngredientTicks.isTicked(r.recipeId, key)
+        val alpha by animateFloatAsState(if (ticked) 0.45f else 1f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "tick")
+        val style = MaterialTheme.typography.titleMedium.copy(textDecoration = if (ticked) TextDecoration.LineThrough else null)
+        SegBlock(n, uses.size) {
+            val q = hit.ingredient.quantity.let { if (scale != 1f && it.isNotEmpty()) vm.scaler.from(it, scale) else it }.trim()
+            Row(
+                Modifier
+                    .toggleable(ticked, role = Role.Checkbox) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); IngredientTicks.toggle(r.recipeId, key) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp).graphicsLayer { this.alpha = alpha },
+            ) {
+                if (q.isNotEmpty()) Text(q, style = style, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 12.dp))
+                Text(hit.ingredient.text.trim(), style = style)
+            }
+        }
+    }
 }
 
 @Composable
