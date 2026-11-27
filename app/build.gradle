@@ -22,6 +22,8 @@ android {
     buildTypes {
         release {
             minifyEnabled false
+            // Signed with the same local key as debug builds, so a release build installs over a debug one and keeps its recipes.
+            signingConfig signingConfigs.debug
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

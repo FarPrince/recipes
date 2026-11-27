@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -56,7 +57,9 @@ fun BackCircle(onClick: () -> Unit, modifier: Modifier = Modifier) {
  * the ripple follows the pill's shape.
  */
 @Composable
-fun TitlePill(fill: () -> Float, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable BoxScope.() -> Unit) {
+fun TitlePill(
+    fill: () -> Float, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, contentPadding: Dp = 18.dp,
+    content: @Composable BoxScope.() -> Unit) {
     val color = TitleBarColors.pill
     val interaction = remember { MutableInteractionSource() }
     Box(
@@ -65,7 +68,7 @@ fun TitlePill(fill: () -> Float, modifier: Modifier = Modifier, onClick: (() -> 
             .clip(CircleShape)
             .drawBehind { drawRect(color, alpha = fill().coerceIn(0f, 1f)) }
             .then(if (onClick != null) Modifier.clickable(interaction, ripple(), onClick = onClick) else Modifier)
-            .padding(horizontal = 18.dp),
+            .padding(horizontal = contentPadding),
         contentAlignment = Alignment.CenterStart,
         content = content,
     )

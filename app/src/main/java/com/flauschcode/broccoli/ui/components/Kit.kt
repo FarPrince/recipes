@@ -164,18 +164,29 @@ fun InfoRow(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
 @Composable
 fun TopLevelBar(
     onSettings: () -> Unit, modifier: Modifier = Modifier,
-    color: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.surface,
+    fill: () -> Float = { 0f },
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
-    Row(
-        modifier.fillMaxWidth().background(color).statusBarsPadding().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 4.dp).height(56.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = content)
-        actions()
-        IconButton(onClick = onSettings, shapes = IconButtonDefaults.shapes(), modifier = Modifier.padding(start = 4.dp)) {
-            Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
+    // No bar: the title and the buttons sit in two pills that take the toolbar colour as content scrolls beneath them.
+    val content0 = MaterialTheme.colorScheme.onSurface
+    val tint = androidx.compose.ui.graphics.lerp(content0, TitleBarColors.onPill, fill().coerceIn(0f, 1f))
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides tint) {
+        Row(
+            modifier.fillMaxWidth().statusBarScrim(fill).statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp).height(56.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f)) {
+                TitlePill(fill, contentPadding = 14.dp) { Row(verticalAlignment = Alignment.CenterVertically, content = content) }
+            }
+            TitlePill(fill, contentPadding = 0.dp) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    actions()
+                    IconButton(onClick = onSettings, shapes = IconButtonDefaults.shapes()) {
+                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
+                    }
+                }
+            }
         }
     }
 }

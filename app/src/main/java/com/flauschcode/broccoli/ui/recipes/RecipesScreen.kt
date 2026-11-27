@@ -39,7 +39,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
-import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -143,18 +143,16 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
     val context = LocalContext.current
     val messages = LocalMessages.current
     val haptics = LocalHapticFeedback.current
-    // The bars take on a container tint once cards are scrolling underneath them.
-    val effects = MaterialTheme.motionScheme.defaultEffectsSpec<androidx.compose.ui.graphics.Color>()
-    // The top bar takes a clear container tint plus a soft shadow once cards pass under it (surfaceContainer alone was too faint to notice).
-    val topColor by animateColorAsState(if (grid.canScrollBackward) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface, effects, label = "top")
-    val topShadow by animateDpAsState(if (grid.canScrollBackward) 3.dp else 0.dp, label = "topShadow")
+    // The title and button pills fill in with colour once cards are scrolling underneath them.
+    // When a filter, the search or the order changes, the cards deal in again, one after another.
+    val dealtAt = remember(recipes) { vm.dealFor(Triple(filter, sort, recipes != null)) }
+    val topFill by animateFloatAsState(if (grid.canScrollBackward) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "top")
 
     Scaffold(
         topBar = {
             TopLevelBar(
                 onSettings = settings,
-                color = topColor,
-                modifier = Modifier.shadow(topShadow, RectangleShape, clip = false),
+                fill = { topFill },
                 actions = {
                     Box {
                         IconButton(onClick = { sortMenu = true }, shapes = IconButtonDefaults.shapes()) {
@@ -174,7 +172,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                     }
                 },
             ) {
-                Text(stringResource(R.string.recipes), style = MaterialTheme.typography.headlineMediumEmphasized, modifier = Modifier.padding(start = 4.dp))
+                Text(stringResource(R.string.recipes), style = MaterialTheme.typography.headlineMediumEmphasized)
             }
         },
         bottomBar = {
@@ -187,7 +185,8 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                 ) {
                     Column(Modifier.padding(top = 4.dp)) {
                         FilterRow(vm, filter, categories, editCategories)
-                        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // The chips' visible top is 20dp below the bar's top (4 + 8 + 8 of touch target); the search pill keeps the same gap below.
+                        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                             SlideButton(
                                 scrolledDown, Icons.Filled.ArrowUpward, stringResource(R.string.scroll_to_top),
                                 onClick = { scope.launch { grid.animateScrollToItem(0) } },
@@ -224,8 +223,8 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                         action = { FilledTonalButton(onClick = vm::clear, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.clear_filters)) } },
                     )
                 }
-                else -> items(list, key = { it.recipeId }) { recipe ->
-                    Box {
+                else -> itemsIndexed(list, key = { _, r -> r.recipeId }) { index, recipe ->
+                    Box(Modifier.dealIn(dealtAt, index)) {
                         RecipeCard(
                             recipe, vm.images, onClick = { open(recipe.recipeId) },
                             onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); cardMenu = recipe.recipeId },
@@ -273,13 +272,15 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box {
+        Box(Modifier.weight(1f)) {
             val max = filter.maxMinutes
             FilterChip(
-                selected = max != null, onClick = { timeMenu = true },
+                selected = max != null, onClick = { timeMenu = true }, modifier = Modifier.fillMaxWidth(),
                 label = {
-                    Icon(Icons.Outlined.Schedule, contentDescription = stringResource(R.string.time_filter), modifier = Modifier.size(FilterChipDefaults.IconSize))
-                    if (max != null) Text(minutesLabel(max), maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                    Centered {
+                        Icon(Icons.Outlined.Schedule, contentDescription = stringResource(R.string.time_filter), modifier = Modifier.size(FilterChipDefaults.IconSize))
+                        if (max != null) Text(minutesLabel(max), maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                    }
                 },
             )
             KitMenu(expanded = timeMenu, onDismiss = { timeMenu = false }) {
@@ -301,21 +302,25 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
         }
         val fav = filter.category == vm.favorites
         FilterChip(
-            selected = fav, onClick = { vm.toggleCategory(vm.favorites) },
+            selected = fav, onClick = { vm.toggleCategory(vm.favorites) }, modifier = Modifier.weight(1f),
             label = {
-                Icon(
-                    if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = stringResource(R.string.favorites),
-                    modifier = Modifier.size(FilterChipDefaults.IconSize),
-                )
+                Centered {
+                    Icon(
+                        if (fav) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder, contentDescription = stringResource(R.string.favorites),
+                        modifier = Modifier.size(FilterChipDefaults.IconSize),
+                    )
+                }
             },
         )
-        Box(Modifier.weight(1f, fill = false)) {
+        Box(Modifier.weight(1f)) {
             // Just the arrow until a category is chosen; then its name too.
             FilterChip(
-                selected = chosen != null, onClick = { menu = true },
+                selected = chosen != null, onClick = { menu = true }, modifier = Modifier.fillMaxWidth(),
                 label = {
-                    if (chosenName != null) Text(chosenName, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(end = 4.dp))
-                    Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(R.string.category), Modifier.size(FilterChipDefaults.IconSize))
+                    Centered {
+                        if (chosenName != null) Text(chosenName, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(end = 4.dp))
+                        Icon(Icons.Filled.ArrowDropDown, contentDescription = stringResource(R.string.category), Modifier.size(FilterChipDefaults.IconSize))
+                    }
                 },
             )
             KitMenu(expanded = menu, onDismiss = { menu = false }) {
@@ -329,6 +334,34 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
         }
     }
 }
+
+/**
+ * A card dealt onto the grid: it rises, grows and fades in, a little after the one before it. Cards that only
+ * scroll into view later, long after the deal, just appear.
+ */
+@Composable
+private fun Modifier.dealIn(dealtAt: Long, index: Int): Modifier {
+    val fresh = remember(dealtAt) { android.os.SystemClock.uptimeMillis() - dealtAt < 400 }
+    val p = remember(dealtAt) { androidx.compose.animation.core.Animatable(if (fresh) 0f else 1f) }
+    androidx.compose.runtime.LaunchedEffect(dealtAt) {
+        if (fresh) {
+            kotlinx.coroutines.delay(minOf(index, 8) * 35L)
+            p.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = 0.75f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow))
+        }
+    }
+    return graphicsLayer {
+        val v = p.value
+        alpha = v.coerceIn(0f, 1f)
+        val scale = 0.92f + 0.08f * v
+        scaleX = scale; scaleY = scale
+        translationY = (1f - v) * 28.dp.toPx()
+    }
+}
+
+/** A chip label that takes the chip's whole width with its content in the middle. */
+@Composable
+private fun Centered(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) =
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically, content = content)
 
 private val TIME_CHOICES = listOf(15, 30, 45, 60, 90, 120)
 

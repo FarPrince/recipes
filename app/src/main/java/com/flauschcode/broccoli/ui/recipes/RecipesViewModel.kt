@@ -55,6 +55,15 @@ class RecipesViewModel(graph: ApplicationComponent) : ViewModel() {
      */
     val grid = LazyStaggeredGridState()
 
+    private var dealtFor: Any? = null
+    private var dealtAt = 0L
+
+    /** When the cards were last dealt in: now, if what the list shows has changed since; else the last time. */
+    fun dealFor(shown: Any): Long {
+        if (shown != dealtFor) { dealtFor = shown; dealtAt = android.os.SystemClock.uptimeMillis() }
+        return dealtAt
+    }
+
     val filter = MutableStateFlow(RecipeFilter(preferredCategory()))
 
     val sort = MutableStateFlow(RecipeSort.entries.firstOrNull { it.key == prefs.getString("recipe-sort", null) } ?: RecipeSort.TITLE)
