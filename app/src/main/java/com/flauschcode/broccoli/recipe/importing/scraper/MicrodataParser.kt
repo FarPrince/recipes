@@ -21,7 +21,7 @@ internal class MicrodataParser {
         return ScrapedRecipe(
             title = props(root, "name").firstOrNull()?.let(::value).orEmpty(),
             description = props(root, "description").firstOrNull()?.let(::value).orEmpty(),
-            servings = props(root, "recipeYield").firstOrNull()?.let(::value).orEmpty(),
+            servings = props(root, "recipeYield").map(::value).firstOrNull { y -> y.any(Char::isDigit) }.orEmpty(),
             preparationTime = (props(root, "totalTime") + props(root, "cookTime")).firstNotNullOfOrNull { el ->
                 try { Duration.parse(attrOrText(el)) } catch (e: Exception) { null }
             }?.let { DurationFormatter.format(it) }.orEmpty(),
