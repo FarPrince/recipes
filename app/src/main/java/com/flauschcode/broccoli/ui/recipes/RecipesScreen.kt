@@ -91,12 +91,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.ui.draw.shadow
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Delete
@@ -114,8 +110,6 @@ import android.content.Intent
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import com.flauschcode.broccoli.ui.components.LocalMessages
-import com.flauschcode.broccoli.ui.components.KitMenu
-import com.flauschcode.broccoli.ui.components.KitMenuItem
 import com.flauschcode.broccoli.R
 import com.flauschcode.broccoli.category.Category
 import com.flauschcode.broccoli.recipe.Recipe
@@ -216,8 +210,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
             when {
                 list == null -> {}
                 list.isEmpty() -> item(span = StaggeredGridItemSpan.FullLine) {
-                    val nothingAtAll = filter.query.isBlank() && filter.category == vm.all && filter.maxMinutes == null
-                    if (nothingAtAll) EmptyState(Icons.Outlined.Restaurant, stringResource(R.string.no_recipes_yet), stringResource(R.string.create_first_recipe))
+                    if (!filtered) EmptyState(Icons.Outlined.Restaurant, stringResource(R.string.no_recipes_yet), stringResource(R.string.create_first_recipe))
                     else EmptyState(
                         Icons.Outlined.Restaurant, stringResource(R.string.no_recipes_found), stringResource(R.string.no_recipes_found_hint),
                         action = { FilledTonalButton(onClick = vm::clear, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.clear_filters)) } },

@@ -2,17 +2,20 @@ package com.flauschcode.broccoli.recipe.ingredients;
 
 import java.text.DecimalFormat;
 import java.text.Normalizer;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class ScaledQuantityBuilder {
 
     private static final DecimalFormat decimalFormat = new DecimalFormat("0.##");
+    private static final Pattern RANGE = Pattern.compile("([^-–]+?)" + IngredientBuilder.RANGE_SEPARATOR + "([^-–]+)");
 
     public String from(String quantity, float scaleFactor) {
         quantity = quantity.trim();
         quantity = quantity.replace(",",".");
 
         try {
-            java.util.regex.Matcher range = RANGE.matcher(quantity);
+            Matcher range = RANGE.matcher(quantity);
             if (range.matches()) {
                 String first = scale(range.group(1), scaleFactor);
                 String second = scale(range.group(3), scaleFactor);
@@ -45,8 +48,6 @@ public class ScaledQuantityBuilder {
         float q = Float.parseFloat(quantity);
         return prettyPrint(q * scaleFactor);
     }
-
-    private static final java.util.regex.Pattern RANGE = java.util.regex.Pattern.compile("([^-–]+?)(\\s*[-–]\\s*|\\s+(?:to|bis)\\s+)([^-–]+)");
 
     private boolean isMixedInteger(String quantity) {
         return quantity.matches("\\d+ \\d+/\\d+");

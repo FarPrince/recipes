@@ -74,6 +74,12 @@ fun TitlePill(
     )
 }
 
+/** How far a title travelling into the pill has come: in place at 85% of the way, leaving the rest for the hand-over. */
+internal fun settle(t: Float) = (t / 0.85f).coerceIn(0f, 1f)
+
+/** How far the pill's own title has taken over from the travelling one, over the last 15% of the way. */
+internal fun handOver(t: Float) = ((t - 0.85f) / 0.15f).coerceIn(0f, 1f)
+
 /** Keeps the status bar readable over content scrolling beneath it, without a bar: the page colour fades out below it. */
 @Composable
 fun Modifier.statusBarScrim(alpha: () -> Float = { 1f }): Modifier {

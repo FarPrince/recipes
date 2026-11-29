@@ -16,14 +16,15 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.combine
 import com.flauschcode.broccoli.ui.details.withFavorite
-import kotlinx.coroutines.future.await
-import kotlinx.coroutines.launch
+import com.flauschcode.broccoli.ui.details.deleteWithUndo
+import com.flauschcode.broccoli.ui.details.sendIntent
 import android.content.Intent
-import android.net.Uri
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.Dispatchers
 import com.flauschcode.broccoli.recipe.cooking.RecipeTimes
 
 /** [maxMinutes]: only recipes that fit in that much time; null for any. */
@@ -71,16 +72,20 @@ class RecipesViewModel(graph: ApplicationComponent) : ViewModel() {
     /** Whether a time limit still shows recipes that have no time written down. */
     val includeUntimed = MutableStateFlow(prefs.getBoolean("time-include-untimed", false))
 
-    val recipes: StateFlow<List<Recipe>?> = filter
-        .map { it.category to it.query.trim() }
-        .distinctUntilChanged()
-        .flatMapLatest { (category, query) -> repository.find(RecipeRepository.SearchCriteria(category, query)).asFlow() }
-        .combine(sort) { list, order -> sorted(list, order) }
-        .combine(filter.map { it.maxMinutes }.distinctUntilChanged()) { list, max -> list to max }
-        .combine(includeUntimed) { (list, max), untimed ->
-            if (max == null) list
-            else list.filter { r -> RecipeTimes.minutes(r.preparationTime)?.let { it <= max } ?: untimed }
-        }
+    val recipes: StateFlow<List<Recipe>?> = combine(
+        filter
+            .map { it.category to it.query.trim() }
+            .distinctUntilChanged()
+            .flatMapLatest { (category, query) -> repository.find(RecipeRepository.SearchCriteria(category, query)).asFlow() },
+        filter.map { it.maxMinutes }.distinctUntilChanged(),
+        includeUntimed,
+        sort,
+    ) { list, max, untimed, order ->
+        // Filter first, so the time parsing and the sort only see what is shown.
+        val timed = if (max == null) list else list.filter { r -> RecipeTimes.minutes(r.preparationTime)?.let { it <= max } ?: untimed }
+        sorted(timed, order)
+    }
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setMaxMinutes(minutes: Int?) = filter.update { it.copy(maxMinutes = minutes) }
@@ -109,23 +114,9 @@ class RecipesViewModel(graph: ApplicationComponent) : ViewModel() {
         repository.insertOrUpdate(recipe.withFavorite(!recipe.isFavorite))
     }
 
-    /** Deletes right away; [done] gets the undo, and the commit that drops the photo once undo is gone. */
-    fun deleteWithUndo(recipe: Recipe, done: (undo: () -> Unit, commit: () -> Unit) -> Unit) {
-        viewModelScope.launch {
-            repository.deleteKeepingImage(recipe).await()
-            done({ repository.restore(recipe) }, { repository.forgetImage(recipe) })
-        }
-    }
+    fun deleteWithUndo(recipe: Recipe, done: (undo: () -> Unit, commit: () -> Unit) -> Unit) = repository.deleteWithUndo(viewModelScope, recipe, done)
 
-    fun shareText(recipe: Recipe): Intent {
-        val s = shareable.from(recipe)
-        return Intent(Intent.ACTION_SEND).apply {
-            putExtra(Intent.EXTRA_TEXT, s.plainText)
-            if (s.imageUri != Uri.EMPTY) {
-                putExtra(Intent.EXTRA_STREAM, s.imageUri); type = "image/*"; addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } else type = "text/plain"
-        }
-    }
+    fun shareText(recipe: Recipe): Intent = shareable.sendIntent(recipe)
 
     private fun preferredCategory(): Category {
         val id = prefs.getString("preferred-category", null)?.toLongOrNull()

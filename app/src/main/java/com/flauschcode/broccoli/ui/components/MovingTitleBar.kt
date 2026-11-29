@@ -29,6 +29,9 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.text.BasicText
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -62,7 +65,12 @@ fun MovingTitleBar(
 
     Box(
         Modifier.statusBarScrim(fraction).windowInsetsPadding(WindowInsets.statusBars).fillMaxWidth()
-            .height(with(density) { (expanded.toPx() + scrollBehavior.state.heightOffset).toDp() })
+            // Measured at layout time, so scrolling does not recompose the bar.
+            .layout { m, c ->
+                val h = (expanded.toPx() + scrollBehavior.state.heightOffset).roundToInt().coerceAtLeast(0)
+                val placeable = m.measure(c.copy(minHeight = h, maxHeight = h))
+                layout(placeable.width, h) { placeable.place(0, 0) }
+            }
             .onGloballyPositioned { box = it },
     ) {
         Row(Modifier.fillMaxWidth().height(collapsed).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -79,14 +87,14 @@ fun MovingTitleBar(
             } }
             actions()
         }
-        Text(
+        BasicText(
             title, style = large, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .padding(end = 20.dp)
                 .onSizeChanged { textHeight = it.height }
                 .graphicsLayer {
                     val f = fraction()
-                    val p = (f / 0.85f).coerceIn(0f, 1f)
+                    val p = settle(f)
                     val s = lerp(1f, scale, p)
                     scaleX = s; scaleY = s
                     transformOrigin = TransformOrigin(0f, 0f)
@@ -97,10 +105,7 @@ fun MovingTitleBar(
                     translationX = lerp(20.dp.toPx(), target.x, p)
                     translationY = lerp(bottomY, landY, p)
                 },
-            color = lerp(start, end, fraction().coerceIn(0f, 1f)),
+            color = { lerp(start, end, fraction().coerceIn(0f, 1f)) },
         )
     }
 }
-
-/** How far the pill's own title has taken over from the moving one, which is in place by 85% of the way. */
-private fun handOver(fraction: Float) = ((fraction - 0.85f) / 0.15f).coerceIn(0f, 1f)

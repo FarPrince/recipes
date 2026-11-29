@@ -20,6 +20,12 @@ class BackupWriter(private val store: BackupStore, private val imageFile: (Strin
         var written = 0; var unchanged = 0; var deleted = 0
         val entries = mutableListOf<ManifestEntry>()
 
+        // Keeps the copied photos out of gallery apps: Android's media index skips a folder holding a .nomedia file.
+        // Written before any photo, so the scanner never sees the folder unmarked.
+        if (recipes.any { !it.imageName.isNullOrEmpty() } && BackupFormat.NO_MEDIA !in store.list(BackupFormat.IMAGES)) {
+            store.write("${BackupFormat.IMAGES}/${BackupFormat.NO_MEDIA}", ByteArray(0))
+        }
+
         for (recipe in recipes.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.title })) {
             val image = recipe.imageName.takeIf { it.isNotEmpty() }?.let(imageFile)?.takeIf { it.isFile }
             val imagePath = image?.let { BackupFormat.imagePath(recipe.uuid) }
@@ -53,11 +59,6 @@ class BackupWriter(private val store: BackupStore, private val imageFile: (Strin
             val images = entries.mapNotNull { it.image?.substringAfter('/') }.toSet()
             store.list(BackupFormat.RECIPES).filter { BackupFormat.isOwnedRecipeFile(it) && it !in files }.forEach { store.delete("${BackupFormat.RECIPES}/$it") }
             store.list(BackupFormat.IMAGES).filter { BackupFormat.isOwnedImageFile(it) && it !in images }.forEach { store.delete("${BackupFormat.IMAGES}/$it") }
-        }
-
-        // Keeps the copied photos out of gallery apps: Android's media index skips a folder holding a .nomedia file.
-        if (entries.any { it.image != null } && BackupFormat.NO_MEDIA !in store.list(BackupFormat.IMAGES)) {
-            store.write("${BackupFormat.IMAGES}/${BackupFormat.NO_MEDIA}", ByteArray(0))
         }
 
         val manifest = Manifest(

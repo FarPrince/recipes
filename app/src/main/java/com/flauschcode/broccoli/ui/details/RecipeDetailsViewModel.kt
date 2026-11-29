@@ -12,8 +12,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.future.await
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class RecipeDetailsViewModel(graph: ApplicationComponent, id: Long) : ViewModel() {
@@ -33,30 +31,12 @@ class RecipeDetailsViewModel(graph: ApplicationComponent, id: Long) : ViewModel(
         repository.insertOrUpdate(r.withFavorite(!r.isFavorite))
     }
 
-    /** Deletes right away; the returned pair undoes it, or (once undo is gone) removes the photo for good. */
+    /** Deletes right away; [done] gets the undo, and the commit that drops the photo once undo is gone. */
     fun deleteWithUndo(done: (undo: () -> Unit, commit: () -> Unit) -> Unit) {
-        val r = recipe.value ?: return
-        val repo = repository
-        viewModelScope.launch {
-            repo.deleteKeepingImage(r).await()
-            done({ repo.restore(r) }, { repo.forgetImage(r) })
-        }
+        recipe.value?.let { repository.deleteWithUndo(viewModelScope, it, done) }
     }
 
-    fun shareText(): Intent? {
-        val r = recipe.value ?: return null
-        val s = shareable.from(r)
-        return Intent(Intent.ACTION_SEND).apply {
-            putExtra(Intent.EXTRA_TEXT, s.plainText)
-            if (s.imageUri != Uri.EMPTY) {
-                putExtra(Intent.EXTRA_STREAM, s.imageUri)
-                type = "image/*"
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } else {
-                type = "text/plain"
-            }
-        }
-    }
+    fun shareText(): Intent? = recipe.value?.let(shareable::sendIntent)
 
     suspend fun shareFile(): Intent? {
         val r = recipe.value ?: return null

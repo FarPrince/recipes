@@ -44,7 +44,7 @@ object StepIngredients {
     /** The names an ingredient line can go by: "salt and pepper" is both "salt" and "pepper". */
     internal fun names(text: String): List<List<String>> {
         val core = text
-            .replace(Regex("\\([^)]*\\)|\\[[^]]*]"), " ")
+            .replace(BRACKETED, " ")
             .split(',', ';').first()
         // "aubergine/eggplant" goes by either word, and by the whole phrase so "chili/sambar powder" outranks "chili".
         val parts = core.split(ALTERNATIVES).flatMap { if ('/' in it) it.split('/') + it else listOf(it) }
@@ -83,6 +83,7 @@ object StepIngredients {
 
     private val IRREGULAR = mapOf("leaves" to "leaf", "loaves" to "loaf", "halves" to "half", "knives" to "knife")
     private val WORD = Regex("\\p{L}+")
+    private val BRACKETED = Regex("\\([^)]*\\)|\\[[^]]*]")
     private val ALTERNATIVES = Regex("\\s+(?:and|or|&|und|oder)\\s+", RegexOption.IGNORE_CASE)
 
     private fun set(vararg words: String) = words.map(::singular).toSet()

@@ -20,7 +20,7 @@ public class IngredientBuilder {
     private static final String QUANTITY_PATTERN = "(" + VULGAR_FRACTION_PATTERN + "|" + MIXED_INTEGER_PATTERN  + "|" + DECIMAL_PATTERN + ")";
 
     // "2-3", "2 – 3" and "2 to 3" are one quantity; "2 tomatoes" is not a range.
-    private static final String RANGE_SEPARATOR = "(\\s*[-–]\\s*|\\s+(?:to|bis)\\s+)";
+    static final String RANGE_SEPARATOR = "(\\s*[-–]\\s*|\\s+(?:to|bis)\\s+)";
 
     private static final Pattern RANGE_PATTERN = Pattern.compile(
             "^" + QUANTITY_PATTERN + "(" + RANGE_SEPARATOR + QUANTITY_PATTERN + ")?"

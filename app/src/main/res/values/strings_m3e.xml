@@ -62,7 +62,6 @@
     <string name="restore_from_file">Restore from file</string>
     <string name="restore_from_file_summary">Zip export, or an old .broccoli-archive / .broccoli file</string>
     <string name="backup_format_note">Backups are plain schema.org recipes (JSON-LD) that other apps can read. Restoring merges: recipes already here are updated only if the backup is newer, nothing is duplicated.</string>
-    <string name="working">Working…</string>
     <string name="restore_merge_explainer">Recipes and categories from the backup are added. Recipes you already have are updated when the backup copy is newer. Nothing is deleted or duplicated.</string>
     <string name="something_went_wrong">Something went wrong</string>
     <string name="backup_result">Backup complete: %1$d written, %2$d removed, %3$d unchanged.</string>

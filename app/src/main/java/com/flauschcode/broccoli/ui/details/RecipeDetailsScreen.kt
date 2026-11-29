@@ -13,14 +13,15 @@ import com.flauschcode.broccoli.ui.components.BackCircle
 import com.flauschcode.broccoli.ui.components.TitlePill
 import com.flauschcode.broccoli.ui.components.TitleBarColors
 import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.ui.unit.Dp
+import com.flauschcode.broccoli.ui.components.handOver
+import com.flauschcode.broccoli.ui.components.settle
 import androidx.compose.ui.unit.Constraints
 import com.flauschcode.broccoli.ui.components.statusBarScrim
 import android.content.Intent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.material3.Surface
@@ -76,7 +77,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Eco
@@ -100,8 +100,6 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FloatingToolbarDefaults
-import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -168,9 +166,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
 
-/** The moving title is in place at 85% of the way, leaving the rest for the pill's own title to fade in over it. */
-private fun settle(t: Float) = (t / 0.85f).coerceIn(0f, 1f)
-private fun handOver(t: Float) = ((t - 0.85f) / 0.15f).coerceIn(0f, 1f)
+/** A fixed width read at layout time, so an animated width does not recompose its caller. */
+private fun Modifier.animatedWidth(width: () -> Dp) = layout { m, c ->
+    val w = width().roundToPx().coerceAtLeast(0)
+    val placeable = m.measure(c.copy(minWidth = w, maxWidth = w))
+    layout(w, placeable.height) { placeable.place(0, 0) }
+}
 
 private val stepShapes = listOf(
     MaterialShapes.Cookie4Sided, MaterialShapes.Sunny, MaterialShapes.Cookie6Sided, MaterialShapes.Clover4Leaf,
@@ -249,15 +250,14 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
         // Rolls in over the heading's own height as it rises to the bar, and is in place once it touches it.
         return ((topInset + item.size - item.offset).toFloat() / item.size.coerceAtLeast(1)).coerceIn(0f, 1f)
     }
+    // The heading you are under, the next one while it rolls in, and how far it has.
     val sections by remember(headings) {
         derivedStateOf {
-            val current = headings.lastOrNull { headingRise(it.index) >= 1f }?.value?.heading
-            val incoming = headings.firstOrNull { headingRise(it.index).let { k -> k > 0f && k < 1f } }?.value?.heading
-            current to incoming
+            val rises = headings.map { headingRise(it.index) }
+            val current = headings.getOrNull(rises.indexOfLast { it >= 1f })?.value?.heading
+            val i = rises.indexOfFirst { it > 0f && it < 1f }
+            Triple(current, headings.getOrNull(i)?.value?.heading, if (i >= 0) rises[i] else 0f)
         }
-    }
-    val sectionRise by remember(headings) {
-        derivedStateOf { headings.firstOrNull { headingRise(it.index).let { k -> k > 0f && k < 1f } }?.let { headingRise(it.index) } ?: 0f }
     }
 
     val pdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
@@ -322,16 +322,17 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                                         .graphicsLayer { alpha = if (titleRise <= 0f) 0f else handOver(titleRise) },
                                 )
                                 val (current, incoming) = sections
+                                val rise = { sections.third }
                                 if (current != null || incoming != null) Box(Modifier.clipToBounds()) {
                                     val style = MaterialTheme.typography.labelMedium
                                     val color = TitleBarColors.onPill.copy(alpha = 0.8f)
                                     Text(
                                         current.orEmpty(), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.graphicsLayer { val k = if (incoming != null) sectionRise else 0f; alpha = 1f - k; translationY = -k * size.height },
+                                        modifier = Modifier.graphicsLayer { val k = rise(); alpha = 1f - k; translationY = -k * size.height },
                                     )
                                     if (incoming != null) Text(
                                         incoming, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.graphicsLayer { alpha = sectionRise; translationY = (1f - sectionRise) * size.height },
+                                        modifier = Modifier.graphicsLayer { val k = rise(); alpha = k; translationY = (1f - k) * size.height },
                                     )
                                 }
                             }
@@ -345,9 +346,12 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
             val pageStyle = MaterialTheme.typography.headlineMediumEmphasized
             val barStyle = MaterialTheme.typography.titleMediumEmphasized
             val shrink = barStyle.fontSize.value / pageStyle.fontSize.value
-            Text(
+            val fromColor = MaterialTheme.colorScheme.onSurface
+            val toColor = TitleBarColors.onPill
+            BasicText(
                 r.title, style = pageStyle,
-                color = lerp(MaterialTheme.colorScheme.onSurface, TitleBarColors.onPill, settle(titleRise)),
+                // Read while drawing, so scrolling does not recompose the screen.
+                color = { lerp(fromColor, toColor, settle(titleRise)) },
                 modifier = Modifier
                     // Laid out at exactly the page title's width, so it wraps the same way.
                     .layout { m, c ->
@@ -376,8 +380,9 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
 
             // The toolbar and Cook share one width. Scrolling down folds the toolbar to just its contents button
             // (or ⋮ when the recipe has no sections), and Cook widens into the freed space with its label.
-            val fold by animateFloatAsState(if (toolbarExpanded) 0f else 1f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "fold")
-            val barColors = FloatingToolbarDefaults.vibrantFloatingToolbarColors()
+            // Read only in layout and drawing, so the fold animates without recomposing the screen.
+            val fold = animateFloatAsState(if (toolbarExpanded) 0f else 1f, MaterialTheme.motionScheme.defaultSpatialSpec(), label = "fold")
+            val showCookLabel by remember { derivedStateOf { fold.value > 0.5f } }
             val hasToc = headings.size >= 2
             val slot = 48.dp
             val folding = if (hasToc) 3 else 2
@@ -426,7 +431,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
             // The buttons that fold away: a window that narrows and fades, anchored so the kept button stays put.
             val foldingRow: @Composable () -> Unit = {
                 Box(
-                    Modifier.width(slot * folding * (1f - fold)).height(slot).clipToBounds().graphicsLayer { alpha = 1f - fold },
+                    Modifier.animatedWidth { slot * folding * (1f - fold.value) }.height(slot).clipToBounds().graphicsLayer { alpha = 1f - fold.value },
                     contentAlignment = if (hasToc) Alignment.CenterEnd else Alignment.CenterStart,
                 ) {
                     Row(Modifier.wrapContentWidth(if (hasToc) Alignment.End else Alignment.Start, unbounded = true)) {
@@ -440,7 +445,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding().offset(y = (-16).dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Surface(shape = CircleShape, color = barColors.toolbarContainerColor, contentColor = barColors.toolbarContentColor, shadowElevation = 3.dp) {
+                Surface(shape = CircleShape, color = TitleBarColors.pill, contentColor = TitleBarColors.onPill, shadowElevation = 3.dp) {
                     Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         if (hasToc) {
                             foldingRow()
@@ -454,15 +459,15 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                     }
                 }
                 Surface(
-                    onClick = cook, shape = MaterialTheme.shapes.large, color = barColors.fabContainerColor, contentColor = barColors.fabContentColor,
-                    shadowElevation = 3.dp, modifier = Modifier.height(64.dp).width(64.dp + slot * folding * fold),
+                    onClick = cook, shape = MaterialTheme.shapes.large, color = TitleBarColors.back, contentColor = TitleBarColors.onBack,
+                    shadowElevation = 3.dp, modifier = Modifier.height(64.dp).animatedWidth { 64.dp + slot * folding * fold.value },
                 ) {
                     Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.cook_action))
                         // Once there is room, the label joins the icon.
-                        if (fold > 0.5f) Text(
+                        if (showCookLabel) Text(
                             stringResource(R.string.cook_action), style = MaterialTheme.typography.titleMedium, maxLines = 1, softWrap = false,
-                            modifier = Modifier.padding(start = 8.dp).graphicsLayer { alpha = (fold - 0.5f) * 2f },
+                            modifier = Modifier.padding(start = 8.dp).graphicsLayer { alpha = (fold.value - 0.5f) * 2f },
                         )
                     }
                 }

@@ -19,7 +19,6 @@ import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -56,14 +55,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.TextStyle
 import com.flauschcode.broccoli.R
 import com.flauschcode.broccoli.recipe.cooking.StepDurations
 import kotlinx.coroutines.delay
@@ -161,15 +160,7 @@ private fun TimerCard(timer: CookingTimer, now: Long, compact: Boolean, modifier
     }
     Surface(color = container, shape = MaterialTheme.shapes.extraLarge, modifier = modifier) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(84.dp)) {
-                CircularWavyProgressIndicator(
-                    progress = { if (ringing) 0f else (remaining.toFloat() / timer.totalMs).coerceIn(0f, 1f) },
-                    modifier = Modifier.size(84.dp),
-                )
-                // Round up, as the Clock app does: a timer showing 0:00 has finished.
-                val shown = if (ringing) remaining / 1000 else (remaining + 999) / 1000
-                Text(StepDurations.format(shown), style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 1)
-            }
+            TimerRing(timer, remaining, ringing, 84.dp, MaterialTheme.typography.titleMediumEmphasized)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(
                     if (ringing) stringResource(R.string.timer_done) else timer.label,
@@ -183,22 +174,48 @@ private fun TimerCard(timer: CookingTimer, now: Long, compact: Boolean, modifier
                     }
                 }
             }
-            if (ringing) {
-                FilledIconButton(onClick = { CookingTimers.stop(context, timer.id) }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp)) {
-                    Icon(Icons.Filled.Stop, stringResource(R.string.timer_stop))
-                }
-            } else {
-                FilledIconButton(
-                    onClick = { if (timer.running) CookingTimers.pause(context, timer.id) else CookingTimers.resume(context, timer.id) },
-                    shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(56.dp),
-                ) {
-                    Icon(
-                        if (timer.running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        stringResource(if (timer.running) R.string.timer_pause else R.string.timer_resume),
-                    )
-                }
+            TimerMainButton(timer, ringing, 56.dp)
+            if (!ringing) {
                 IconButton(shapes = IconButtonDefaults.shapes(), onClick = { CookingTimers.stop(context, timer.id) }) { Icon(Icons.Filled.Close, stringResource(R.string.timer_stop)) }
             }
+        }
+    }
+}
+
+/** The countdown ring with the time left inside it. */
+@Composable
+private fun TimerRing(timer: CookingTimer, remaining: Long, ringing: Boolean, size: Dp, style: TextStyle) {
+    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size)) {
+        CircularWavyProgressIndicator(
+            progress = { if (ringing) 0f else (remaining.toFloat() / timer.totalMs).coerceIn(0f, 1f) },
+            modifier = Modifier.size(size),
+        )
+        // Round up, as the Clock app does: a timer showing 0:00 has finished.
+        val shown = if (ringing) remaining / 1000 else (remaining + 999) / 1000
+        Text(StepDurations.format(shown), style = style, maxLines = 1)
+    }
+}
+
+/** Stop while it rings, otherwise pause or resume. */
+@Composable
+private fun TimerMainButton(timer: CookingTimer, ringing: Boolean, size: Dp) {
+    val context = LocalContext.current
+    FilledIconButton(
+        onClick = {
+            when {
+                ringing -> CookingTimers.stop(context, timer.id)
+                timer.running -> CookingTimers.pause(context, timer.id)
+                else -> CookingTimers.resume(context, timer.id)
+            }
+        },
+        shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(size),
+    ) {
+        when {
+            ringing -> Icon(Icons.Filled.Stop, stringResource(R.string.timer_stop))
+            else -> Icon(
+                if (timer.running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                stringResource(if (timer.running) R.string.timer_pause else R.string.timer_resume),
+            )
         }
     }
 }
@@ -210,14 +227,7 @@ private fun CompactTimerCard(timer: CookingTimer, remaining: Long, ringing: Bool
     Surface(color = container, shape = MaterialTheme.shapes.extraLarge, modifier = modifier) {
         Column(Modifier.padding(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.size(60.dp)) {
-                    CircularWavyProgressIndicator(
-                        progress = { if (ringing) 0f else (remaining.toFloat() / timer.totalMs).coerceIn(0f, 1f) },
-                        modifier = Modifier.size(60.dp),
-                    )
-                    val shown = if (ringing) remaining / 1000 else (remaining + 999) / 1000
-                    Text(StepDurations.format(shown), style = MaterialTheme.typography.labelLarge, maxLines = 1)
-                }
+                TimerRing(timer, remaining, ringing, 60.dp, MaterialTheme.typography.labelLarge)
                 Text(
                     if (ringing) stringResource(R.string.timer_done) else timer.label,
                     style = MaterialTheme.typography.labelMedium, maxLines = 3, overflow = TextOverflow.Ellipsis,
@@ -225,21 +235,7 @@ private fun CompactTimerCard(timer: CookingTimer, remaining: Long, ringing: Bool
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                if (ringing) {
-                    FilledIconButton(onClick = { CookingTimers.stop(context, timer.id) }, shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Filled.Stop, stringResource(R.string.timer_stop))
-                    }
-                } else {
-                    FilledIconButton(
-                        onClick = { if (timer.running) CookingTimers.pause(context, timer.id) else CookingTimers.resume(context, timer.id) },
-                        shapes = IconButtonDefaults.shapes(), modifier = Modifier.size(40.dp),
-                    ) {
-                        Icon(
-                            if (timer.running) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            stringResource(if (timer.running) R.string.timer_pause else R.string.timer_resume),
-                        )
-                    }
-                }
+                TimerMainButton(timer, ringing, 40.dp)
                 TextButton(
                     shapes = ButtonDefaults.shapes(), onClick = { CookingTimers.addMinute(context, timer.id) },
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
