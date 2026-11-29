@@ -33,6 +33,7 @@ class BackupV2Test {
         nutritionalValues = "Calories: 300"
         notes = "Tasty"
         isFavorite = true
+        lastCookedAt = 1234
         this.updatedAt = updatedAt
         imageName = image
         categories = arrayListOf(Category(1, "Baking"), Category(2, "Sweet"))
@@ -51,6 +52,15 @@ class BackupV2Test {
         assertEquals(expected.nutritionalValues, actual.nutritionalValues)
         assertEquals(expected.notes, actual.notes)
         assertEquals(expected.isFavorite, actual.isFavorite)
+        assertEquals(expected.lastCookedAt, actual.lastCookedAt)
+    }
+
+    @Test
+    fun missing_text_reads_as_empty() {
+        val r = Recipe().apply { nutritionalValues = null; notes = null; title = null }
+        assertEquals("", r.nutritionalValues)
+        assertEquals("", r.notes)
+        assertEquals("", r.title)
     }
 
     @Test

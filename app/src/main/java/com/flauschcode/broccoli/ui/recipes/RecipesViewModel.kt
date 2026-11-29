@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.combine
-import com.flauschcode.broccoli.ui.details.withFavorite
 import com.flauschcode.broccoli.ui.details.deleteWithUndo
 import com.flauschcode.broccoli.ui.details.sendIntent
 import android.content.Intent
@@ -99,9 +98,8 @@ class RecipesViewModel(graph: ApplicationComponent) : ViewModel() {
         RecipeSort.TITLE -> list
         RecipeSort.NEWEST -> list.sortedByDescending { it.recipeId }
         RecipeSort.COOKED -> {
-            val cooked = CookedLog.all(app)
             // Never-cooked recipes keep their A–Z order after the cooked ones.
-            list.sortedByDescending { cooked[it.recipeId] ?: 0L }
+            list.sortedByDescending { it.lastCookedAt }
         }
     }
 
@@ -111,7 +109,7 @@ class RecipesViewModel(graph: ApplicationComponent) : ViewModel() {
     }
 
     fun toggleFavorite(recipe: Recipe) {
-        repository.insertOrUpdate(recipe.withFavorite(!recipe.isFavorite))
+        repository.setFavorite(recipe, !recipe.isFavorite)
     }
 
     fun deleteWithUndo(recipe: Recipe, done: (undo: () -> Unit, commit: () -> Unit) -> Unit) = repository.deleteWithUndo(viewModelScope, recipe, done)

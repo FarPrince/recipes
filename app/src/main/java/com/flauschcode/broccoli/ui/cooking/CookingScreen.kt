@@ -123,7 +123,7 @@ fun CookingScreen(id: Long, close: () -> Unit) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    LaunchedEffect(id) { com.flauschcode.broccoli.ui.recipes.CookedLog.cooked(context, id) }
+    LaunchedEffect(id) { vm.markCooked() }
     // A tick each time you land on a new step.
     LaunchedEffect(pager) {
         snapshotFlow { pager.currentPage }.drop(1).collect { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick) }

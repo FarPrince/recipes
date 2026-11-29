@@ -28,7 +28,12 @@ class RecipeDetailsViewModel(graph: ApplicationComponent, id: Long) : ViewModel(
 
     fun toggleFavorite() {
         val r = recipe.value ?: return
-        repository.insertOrUpdate(r.withFavorite(!r.isFavorite))
+        repository.setFavorite(r, !r.isFavorite)
+    }
+
+    /** Notes that the recipe was opened in cooking mode, for the "Recently cooked" sort. */
+    fun markCooked() {
+        recipe.value?.let { repository.markCooked(it.recipeId) }
     }
 
     /** Deletes right away; [done] gets the undo, and the commit that drops the photo once undo is gone. */

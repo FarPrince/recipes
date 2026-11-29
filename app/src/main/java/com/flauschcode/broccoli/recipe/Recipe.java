@@ -72,7 +72,7 @@ public class Recipe implements Serializable {
     }
 
     public String getTitle() {
-        return orEmpty(coreRecipe.getTitle());
+        return coreRecipe.getTitle();
     }
 
     public void setTitle(String title) {
@@ -88,7 +88,7 @@ public class Recipe implements Serializable {
     }
 
     public String getDescription() {
-        return orEmpty(coreRecipe.getDescription());
+        return coreRecipe.getDescription();
     }
 
     public void setDescription(String description) {
@@ -96,7 +96,7 @@ public class Recipe implements Serializable {
     }
 
     public String getServings() {
-        return orEmpty(coreRecipe.getServings());
+        return coreRecipe.getServings();
     }
 
     public void setServings(String servings) {
@@ -104,7 +104,7 @@ public class Recipe implements Serializable {
     }
 
     public String getPreparationTime() {
-        return orEmpty(coreRecipe.getPreparationTime());
+        return coreRecipe.getPreparationTime();
     }
 
     public void setPreparationTime(String preparationTime) {
@@ -112,7 +112,7 @@ public class Recipe implements Serializable {
     }
 
     public String getSource() {
-        return orEmpty(coreRecipe.getSource());
+        return coreRecipe.getSource();
     }
 
     public void setSource(String source) {
@@ -120,7 +120,7 @@ public class Recipe implements Serializable {
     }
 
     public String getIngredients() {
-        return orEmpty(coreRecipe.getIngredients());
+        return coreRecipe.getIngredients();
     }
 
     public void setIngredients(String ingredients) {
@@ -128,7 +128,7 @@ public class Recipe implements Serializable {
     }
 
     public String getDirections() {
-        return orEmpty(coreRecipe.getDirections());
+        return coreRecipe.getDirections();
     }
 
     public void setDirections(String directions) {
@@ -136,7 +136,7 @@ public class Recipe implements Serializable {
     }
 
     public String getNutritionalValues() {
-        return orEmpty(coreRecipe.getNutritionalValues());
+        return coreRecipe.getNutritionalValues();
     }
 
     public void setNutritionalValues(String nutritionalValues) {
@@ -144,7 +144,7 @@ public class Recipe implements Serializable {
     }
 
     public String getNotes() {
-        return orEmpty(coreRecipe.getNotes());
+        return coreRecipe.getNotes();
     }
 
     public void setNotes(String notes) {
@@ -177,6 +177,14 @@ public class Recipe implements Serializable {
         this.coreRecipe.setUpdatedAt(updatedAt);
     }
 
+    public long getLastCookedAt() {
+        return coreRecipe.getLastCookedAt();
+    }
+
+    public void setLastCookedAt(long lastCookedAt) {
+        this.coreRecipe.setLastCookedAt(lastCookedAt);
+    }
+
     @JsonIgnore
     public boolean isDirty() {
         return isDirty;
@@ -184,11 +192,6 @@ public class Recipe implements Serializable {
 
     public void setDirty(boolean dirty) {
         isDirty = dirty;
-    }
-
-    /** Text fields can be null in rows from older versions or imports; the app reads a missing one as empty. */
-    private static String orEmpty(String s) {
-        return s == null ? "" : s;
     }
 
     @Override

@@ -59,6 +59,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -177,10 +178,11 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                     shape = RoundedCornerShape(36.dp), color = MaterialTheme.colorScheme.surfaceContainer,
                     shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Column(Modifier.padding(top = 4.dp)) {
+                    // A chip already sits below the top of its larger touch target, so that part of the inset comes free.
+                    val chipTouchInset = ((LocalMinimumInteractiveComponentSize.current - FilterChipDefaults.Height) / 2).coerceAtLeast(0.dp)
+                    Column(Modifier.padding(top = BarInset - chipTouchInset)) {
                         FilterRow(vm, filter, categories, editCategories)
-                        // The chips' visible top is 20dp below the bar's top (4 + 8 + 8 of touch target); the search pill keeps the same gap below.
-                        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = BarInset), verticalAlignment = Alignment.CenterVertically) {
                             SlideButton(
                                 scrolledDown, Icons.Filled.ArrowUpward, stringResource(R.string.scroll_to_top),
                                 onClick = { scope.launch { grid.animateScrollToItem(0) } },
@@ -249,6 +251,9 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
     if (importing) ImportDialog(onDismiss = { importing = false }, onImport = { importing = false; importUrl(it) })
 }
 
+/** The gap between the floating bar's edges and what it holds: above the chips' visible tops and below the search pill. */
+private val BarInset = 20.dp
+
 /**
  * How much time you have (a clock), favourites (a heart), and a dropdown with the categories and "No category",
  * on one line. Nothing chosen means all recipes; tap a chosen filter again to drop it.
@@ -261,7 +266,7 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
     val chosen = categories.firstOrNull { it == filter.category } ?: filter.category.takeIf { it == vm.unassigned }
     val chosenName = when (chosen) { null -> null; vm.unassigned -> stringResource(R.string.no_category); else -> chosen.name.trim() }
     Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(top = 8.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

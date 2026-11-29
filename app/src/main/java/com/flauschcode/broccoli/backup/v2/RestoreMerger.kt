@@ -1,7 +1,7 @@
 package com.flauschcode.broccoli.backup.v2
 
 /** What the database already holds, reduced to what merging needs. */
-data class ExistingRecipe(val id: Long, val uuid: String, val updatedAt: Long, val title: String, val source: String, val imageName: String = "")
+data class ExistingRecipe(val id: Long, val uuid: String, val updatedAt: Long, val title: String, val source: String, val imageName: String = "", val lastCookedAt: Long = 0)
 
 sealed interface MergeAction {
     val item: BackupItem

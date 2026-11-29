@@ -117,6 +117,27 @@ public class RecipeRepository {
         }).whenComplete((id, e) -> DataChanges.notifyChanged());
     }
 
+    public CompletableFuture<Void> setFavorite(Recipe recipe, boolean favorite) {
+        return CompletableFuture.runAsync(() -> recipeDAO.setFavorite(recipe.getRecipeId(), favorite, System.currentTimeMillis()))
+                .whenComplete((v, e) -> DataChanges.notifyChanged());
+    }
+
+    /** Notes that the recipe was opened in cooking mode now, for the "Recently cooked" sort. */
+    public CompletableFuture<Void> markCooked(long recipeId) {
+        return CompletableFuture.runAsync(() -> recipeDAO.setCooked(recipeId, System.currentTimeMillis()))
+                .whenComplete((v, e) -> DataChanges.notifyChanged());
+    }
+
+    /** Runs on the caller's thread. */
+    public void takeCookedIfLater(String uuid, long at) {
+        recipeDAO.setCookedIfLater(uuid, at);
+    }
+
+    /** Runs on the caller's thread. */
+    public void takeCookedIfLater(long recipeId, long at) {
+        recipeDAO.setCookedIfLater(recipeId, at);
+    }
+
     /**
      * Deletes the recipe but keeps its photo, so [restore] can bring it back exactly (same id, categories and photo).
      * Call [forgetImage] once undo is no longer offered.

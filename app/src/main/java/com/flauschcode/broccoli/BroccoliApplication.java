@@ -35,6 +35,7 @@ public class BroccoliApplication extends Application {
                 .database(new DatabaseModule(this))
                 .build();
         component.backupScheduler().install();
+        new Thread(() -> com.flauschcode.broccoli.recipe.OldCookedLog.moveInto(this, component.recipeRepository()), "cooked-log").start();
 
         // Only the open source licence screen still uses AppCompat; keep it in the chosen theme.
         String theme = PreferenceManager.getDefaultSharedPreferences(this)

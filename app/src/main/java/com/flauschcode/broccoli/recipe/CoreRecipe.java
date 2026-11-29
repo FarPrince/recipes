@@ -40,6 +40,18 @@ public class CoreRecipe implements Serializable {
     @ColumnInfo(defaultValue = "0")
     private long updatedAt = 0;
 
+    /** Epoch millis of the last time the recipe was opened in cooking mode, or 0. Not an edit: leaves updatedAt alone. */
+    @ColumnInfo(defaultValue = "0")
+    private long lastCookedAt = 0;
+
+    public long getLastCookedAt() {
+        return lastCookedAt;
+    }
+
+    public void setLastCookedAt(long lastCookedAt) {
+        this.lastCookedAt = lastCookedAt;
+    }
+
     @NonNull
     public String getUuid() {
         return uuid;
@@ -87,7 +99,7 @@ public class CoreRecipe implements Serializable {
     }
 
     public void setTitle(String title) {
-        this.title = title;
+        this.title = orEmpty(title);
     }
 
     public String getImageName() {
@@ -95,7 +107,7 @@ public class CoreRecipe implements Serializable {
     }
 
     public void setImageName(String imageName) {
-        this.imageName = imageName;
+        this.imageName = orEmpty(imageName);
     }
 
     public String getDescription() {
@@ -103,7 +115,7 @@ public class CoreRecipe implements Serializable {
     }
 
     public void setDescription(String description) {
-        this.description = description;
+        this.description = orEmpty(description);
     }
 
     public String getServings() {
@@ -111,7 +123,7 @@ public class CoreRecipe implements Serializable {
     }
 
     public void setServings(String servings) {
-        this.servings = servings;
+        this.servings = orEmpty(servings);
     }
 
     public String getPreparationTime() {
@@ -119,7 +131,7 @@ public class CoreRecipe implements Serializable {
     }
 
     public void setPreparationTime(String preparationTime) {
-        this.preparationTime = preparationTime;
+        this.preparationTime = orEmpty(preparationTime);
     }
 
     public String getSource() {
@@ -127,7 +139,7 @@ public class CoreRecipe implements Serializable {
     }
 
     public void setSource(String source) {
-        this.source = source;
+        this.source = orEmpty(source);
     }
 
     public String getIngredients() {
@@ -135,7 +147,7 @@ public class CoreRecipe implements Serializable {
     }
 
     public void setIngredients(String ingredients) {
-        this.ingredients = ingredients;
+        this.ingredients = orEmpty(ingredients);
     }
 
     public String getDirections() {
@@ -143,7 +155,7 @@ public class CoreRecipe implements Serializable {
     }
 
     public void setDirections(String directions) {
-        this.directions = directions;
+        this.directions = orEmpty(directions);
     }
 
     public String getNutritionalValues() {
@@ -151,7 +163,7 @@ public class CoreRecipe implements Serializable {
     }
 
     public void setNutritionalValues(String nutritionalValues) {
-        this.nutritionalValues = nutritionalValues;
+        this.nutritionalValues = orEmpty(nutritionalValues);
     }
 
     public String getNotes() {
@@ -159,7 +171,7 @@ public class CoreRecipe implements Serializable {
     }
 
     public void setNotes(String notes) {
-        this.notes = notes;
+        this.notes = orEmpty(notes);
     }
 
     public boolean isFavorite() {
@@ -170,17 +182,22 @@ public class CoreRecipe implements Serializable {
         this.favorite = favorite;
     }
 
+    /** Rows from older versions and some imports have NULL text; the entity never holds null, so neither does anything reading it. */
+    private static String orEmpty(String s) {
+        return s == null ? "" : s;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         CoreRecipe that = (CoreRecipe) o;
-        return recipeId == that.recipeId && favorite == that.favorite && Objects.equals(title, that.title) && Objects.equals(imageName, that.imageName) && Objects.equals(description, that.description) && Objects.equals(servings, that.servings) && Objects.equals(preparationTime, that.preparationTime) && Objects.equals(source, that.source) && Objects.equals(ingredients, that.ingredients) && Objects.equals(directions, that.directions) && Objects.equals(notes, that.notes);
+        return recipeId == that.recipeId && favorite == that.favorite && lastCookedAt == that.lastCookedAt && Objects.equals(title, that.title) && Objects.equals(imageName, that.imageName) && Objects.equals(description, that.description) && Objects.equals(servings, that.servings) && Objects.equals(preparationTime, that.preparationTime) && Objects.equals(source, that.source) && Objects.equals(ingredients, that.ingredients) && Objects.equals(directions, that.directions) && Objects.equals(nutritionalValues, that.nutritionalValues) && Objects.equals(notes, that.notes);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(recipeId, title, imageName, description, servings, preparationTime, source, ingredients, directions, notes, favorite);
+        return Objects.hash(recipeId, title, imageName, description, servings, preparationTime, source, ingredients, directions, nutritionalValues, notes, favorite, lastCookedAt);
     }
 
 }

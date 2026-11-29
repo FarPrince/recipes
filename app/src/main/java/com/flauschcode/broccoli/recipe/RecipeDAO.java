@@ -22,6 +22,20 @@ public interface RecipeDAO {
     @Delete
     void delete(CoreRecipe recipe);
 
+    /** Flips just the flag, without rewriting the recipe and its categories. */
+    @Query("UPDATE recipes SET favorite = :favorite, updatedAt = :now WHERE recipeId = :recipeId")
+    void setFavorite(long recipeId, boolean favorite, long now);
+
+    @Query("UPDATE recipes SET lastCookedAt = :at WHERE recipeId = :recipeId")
+    void setCooked(long recipeId, long at);
+
+    /** Takes a cooked time from elsewhere (another device's backup, the old log) only when it is later than ours. */
+    @Query("UPDATE recipes SET lastCookedAt = :at WHERE uuid = :uuid AND lastCookedAt < :at")
+    void setCookedIfLater(String uuid, long at);
+
+    @Query("UPDATE recipes SET lastCookedAt = :at WHERE recipeId = :recipeId AND lastCookedAt < :at")
+    void setCookedIfLater(long recipeId, long at);
+
     @Insert
     void insert(RecipeCategoryAssociation recipeCategoryAssociation);
 

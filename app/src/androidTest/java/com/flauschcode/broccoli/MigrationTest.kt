@@ -35,6 +35,23 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun migrate4To5_empties_null_text_and_adds_lastCookedAt() {
+        helper.createDatabase(DB, 4).apply {
+            execSQL("INSERT INTO recipes (recipeId, title, imageName, description, servings, preparationTime, source, ingredients, directions, nutritionalValues, notes, favorite, uuid, updatedAt) VALUES (1, 'Birria Tacos', '', NULL, '4', '', '', 'beef', 'braise', NULL, NULL, 0, 'u1', 5)")
+            close()
+        }
+        val db = helper.runMigrationsAndValidate(DB, 5, true)
+        db.query("SELECT description, nutritionalValues, notes, lastCookedAt, updatedAt FROM recipes").use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("", c.getString(0))
+            assertEquals("", c.getString(1))
+            assertEquals("", c.getString(2))
+            assertEquals(0L, c.getLong(3))
+            assertEquals(5L, c.getLong(4))
+        }
+    }
+
     private companion object {
         const val DB = "migration-test"
     }

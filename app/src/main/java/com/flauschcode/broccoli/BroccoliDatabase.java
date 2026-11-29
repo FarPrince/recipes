@@ -16,7 +16,7 @@ import com.flauschcode.broccoli.recipe.RecipeCategoryAssociation;
 import com.flauschcode.broccoli.recipe.RecipeDAO;
 
 @Database(
-        version = 4,
+        version = 5,
         entities = {
                 CoreRecipe.class,
                 Category.class,
@@ -26,7 +26,8 @@ import com.flauschcode.broccoli.recipe.RecipeDAO;
         autoMigrations = {
                 @AutoMigration(from = 1, to = 2),
                 @AutoMigration(from = 2, to = 3),
-                @AutoMigration(from = 3, to = 4, spec = BroccoliDatabase.Migration3To4.class)
+                @AutoMigration(from = 3, to = 4, spec = BroccoliDatabase.Migration3To4.class),
+                @AutoMigration(from = 4, to = 5, spec = BroccoliDatabase.Migration4To5.class)
         }
 )
 public abstract class BroccoliDatabase extends RoomDatabase {
@@ -40,6 +41,18 @@ public abstract class BroccoliDatabase extends RoomDatabase {
         public void onPostMigrate(@NonNull SupportSQLiteDatabase db) {
             db.execSQL(BACKFILL_UUID);
             db.execSQL(BACKFILL_UPDATED_AT);
+        }
+    }
+
+    /** Adds lastCookedAt, and turns the NULL text some older rows hold into empty text. */
+    public static class Migration4To5 implements AutoMigrationSpec {
+        static final String[] TEXT = {"title", "imageName", "description", "servings", "preparationTime", "source", "ingredients", "directions", "nutritionalValues", "notes"};
+
+        @Override
+        public void onPostMigrate(@NonNull SupportSQLiteDatabase db) {
+            for (String column : TEXT) {
+                db.execSQL("UPDATE recipes SET " + column + " = '' WHERE " + column + " IS NULL");
+            }
         }
     }
 

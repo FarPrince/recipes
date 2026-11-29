@@ -9,18 +9,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.launch
 
-/**
- * The same recipe (same id, uuid and categories) with its favourite flag changed. Screens hold the recipe in a
- * StateFlow, and Recipe compares by value: flipping the flag on the shown object in place made the database's
- * updated copy look equal to it, so the flow dropped it and the heart never redrew. Saving a copy avoids that.
- */
-fun Recipe.withFavorite(favorite: Boolean): Recipe = Recipe(this).also { copy ->
-    copy.recipeId = recipeId
-    copy.uuid = uuid
-    copy.updatedAt = updatedAt
-    copy.isFavorite = favorite
-}
-
 /** A send intent with the recipe as text, and its photo attached when it has one. */
 fun ShareableRecipeBuilder.sendIntent(recipe: Recipe): Intent {
     val s = from(recipe)

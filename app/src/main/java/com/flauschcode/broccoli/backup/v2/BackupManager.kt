@@ -82,16 +82,22 @@ class BackupManager(
         fun category(name: String) = categories.getOrPut(name.lowercase()) { categoryRepository.findOrCreate(name) }
         contents.categories.forEach(::category)
 
-        val existing = recipes().map { ExistingRecipe(it.recipeId, it.uuid, it.updatedAt, it.title, it.source, it.imageName) }
+        val existing = recipes().map { ExistingRecipe(it.recipeId, it.uuid, it.updatedAt, it.title, it.source, it.imageName, it.lastCookedAt) }
         val actions = RestoreMerger.plan(existing, contents.items)
         for (action in actions) {
-            if (action is MergeAction.Skip) continue
             val item = action.item
+            if (action is MergeAction.Skip) {
+                // Ours is as new, but the backup's device may have cooked it since.
+                if (item.hasIdentity && item.recipe.lastCookedAt > 0) recipeRepository.takeCookedIfLater(item.recipe.uuid, item.recipe.lastCookedAt)
+                continue
+            }
             val recipe = item.recipe
             recipe.categories = ArrayList(item.categoryNames.map(::category))
             recipe.imageName = item.imagePath?.let { importImage(store, it) } ?: ""
             if (action is MergeAction.Update) {
                 recipe.recipeId = action.existing.id
+                // Cooking is not an edit, so the newer edit does not decide it: keep whichever was cooked last.
+                recipe.lastCookedAt = maxOf(recipe.lastCookedAt, action.existing.lastCookedAt)
                 if (action.existing.imageName.isNotEmpty() && action.existing.imageName != recipe.imageName) images.deleteImage(action.existing.imageName)
             } else {
                 recipe.recipeId = 0
@@ -141,6 +147,7 @@ class BackupManager(
         val recipe = Recipe(item.recipe)
         recipe.isFavorite = false
         recipe.updatedAt = 0
+        recipe.lastCookedAt = 0
         recipe.recipeId = 0
         recipe.categories = ArrayList(categoryRepository.retainExisting(item.categoryNames.map { Category(it) }).get())
         recipe.imageName = item.imagePath?.let { path ->

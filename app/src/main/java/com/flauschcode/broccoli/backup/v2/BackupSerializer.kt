@@ -55,6 +55,7 @@ object BackupSerializer {
                 put("uuid", recipe.uuid)
                 put("updatedAt", recipe.updatedAt)
                 put("favorite", recipe.isFavorite)
+                if (recipe.lastCookedAt > 0) put("lastCookedAt", recipe.lastCookedAt)
                 put("title", recipe.title)
                 put("description", recipe.description)
                 put("servings", recipe.servings)
@@ -111,6 +112,7 @@ object BackupSerializer {
             uuid = s("uuid")
             updatedAt = (ext["updatedAt"] as? JsonPrimitive)?.longOrNull ?: 0
             isFavorite = (ext["favorite"] as? JsonPrimitive)?.booleanOrNull ?: false
+            lastCookedAt = (ext["lastCookedAt"] as? JsonPrimitive)?.longOrNull ?: 0
             title = s("title")
             description = s("description")
             servings = s("servings")
