@@ -136,6 +136,26 @@ class BackupV2Test {
     }
 
     @Test
+    fun shared_folder_never_loses_a_later_cooked_time() {
+        val store = FileStore(tmp.newFolder("backup"))
+        val writer = BackupWriter(store) { null }
+        val onPhone = recipe("Soup").apply { lastCookedAt = 5000 }
+        // The same recipe on a tablet that has not cooked it since.
+        val onTablet = recipe("Soup").apply { uuid = onPhone.uuid; lastCookedAt = 1000 }
+
+        writer.write(listOf(onPhone), listOf(), "1.0", Instant.EPOCH)
+        assertEquals(BackupWriter.Result(0, 0, 1), writer.write(listOf(onTablet), listOf(), "1.0", Instant.EPOCH))
+        assertEquals(5000, BackupReader(store).read().items.single().recipe.lastCookedAt)
+
+        // A real edit on the tablet is written, still with the later cooked time.
+        onTablet.notes = "More salt"
+        assertEquals(BackupWriter.Result(1, 0, 0), writer.write(listOf(onTablet), listOf(), "1.0", Instant.EPOCH))
+        val read = BackupReader(store).read().items.single().recipe
+        assertEquals("More salt", read.notes)
+        assertEquals(5000, read.lastCookedAt)
+    }
+
+    @Test
     fun orphaned_owned_files_are_removed_but_foreign_files_kept() {
         val dir = tmp.newFolder("backup")
         File(dir, "recipes").mkdirs()

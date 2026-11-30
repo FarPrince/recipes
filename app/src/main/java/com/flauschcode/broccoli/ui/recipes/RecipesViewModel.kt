@@ -109,7 +109,7 @@ class RecipesViewModel(graph: ApplicationComponent) : ViewModel() {
     }
 
     fun toggleFavorite(recipe: Recipe) {
-        repository.setFavorite(recipe, !recipe.isFavorite)
+        repository.toggleFavorite(recipe)
     }
 
     fun deleteWithUndo(recipe: Recipe, done: (undo: () -> Unit, commit: () -> Unit) -> Unit) = repository.deleteWithUndo(viewModelScope, recipe, done)

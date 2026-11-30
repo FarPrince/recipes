@@ -30,9 +30,19 @@ class BackupWriter(private val store: BackupStore, private val imageFile: (Strin
             val image = recipe.imageName.takeIf { it.isNotEmpty() }?.let(imageFile)?.takeIf { it.isFile }
             val imagePath = image?.let { BackupFormat.imagePath(recipe.uuid) }
             val file = BackupFormat.recipePath(recipe.title, recipe.uuid)
-            val json = BackupSerializer.toJsonLd(recipe, imagePath)
-            val hash = sha256(json + "|" + (image?.let { "${it.name}:${it.length()}" } ?: ""))
+            val imageKey = image?.let { "${it.name}:${it.length()}" } ?: ""
             val prev = previous[recipe.uuid]
+            var json = BackupSerializer.toJsonLd(recipe, imagePath)
+            var hash = sha256("$json|$imageKey")
+            if (prev != null && prev.sha256 != hash) {
+                // Devices that share a folder each cook on their own, so never write back an older cooked time than
+                // the file holds. When that was the only difference the file now stays as it is.
+                val theirs = cookedAt(prev.file)
+                if (theirs > recipe.lastCookedAt) {
+                    json = BackupSerializer.toJsonLd(recipe, imagePath, theirs)
+                    hash = sha256("$json|$imageKey")
+                }
+            }
 
             if (prev == null || prev.sha256 != hash || prev.file != file) {
                 store.write(file, json.toByteArray())
@@ -69,6 +79,12 @@ class BackupWriter(private val store: BackupStore, private val imageFile: (Strin
         )
         store.write(BackupFormat.MANIFEST, (BackupFormat.json.encodeToString(Manifest.serializer(), manifest) + "\n").toByteArray())
         return Result(written, deleted, unchanged)
+    }
+
+    private fun cookedAt(file: String): Long = try {
+        store.read(file)?.let { BackupSerializer.fromJsonLd(it.decodeToString(), file)?.recipe?.lastCookedAt } ?: 0
+    } catch (e: Exception) {
+        0
     }
 
     private fun readManifest(): Manifest? = try {

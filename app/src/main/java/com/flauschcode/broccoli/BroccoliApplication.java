@@ -35,7 +35,14 @@ public class BroccoliApplication extends Application {
                 .database(new DatabaseModule(this))
                 .build();
         component.backupScheduler().install();
-        new Thread(() -> com.flauschcode.broccoli.recipe.OldCookedLog.moveInto(this, component.recipeRepository()), "cooked-log").start();
+        new Thread(() -> {
+            // Only the "Recently cooked" order depends on it; never worth failing the launch over.
+            try {
+                com.flauschcode.broccoli.recipe.OldCookedLog.moveInto(this, component.recipeRepository());
+            } catch (Exception e) {
+                android.util.Log.w("cooked-log", "Could not move the old cooked times", e);
+            }
+        }, "cooked-log").start();
 
         // Only the open source licence screen still uses AppCompat; keep it in the chosen theme.
         String theme = PreferenceManager.getDefaultSharedPreferences(this)

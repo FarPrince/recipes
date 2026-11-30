@@ -91,6 +91,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.takeOrElse
 import coil3.compose.AsyncImage
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -179,7 +180,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                     shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth(),
                 ) {
                     // A chip already sits below the top of its larger touch target, so that part of the inset comes free.
-                    val chipTouchInset = ((LocalMinimumInteractiveComponentSize.current - FilterChipDefaults.Height) / 2).coerceAtLeast(0.dp)
+                    val chipTouchInset = ((LocalMinimumInteractiveComponentSize.current.takeOrElse { 0.dp } - FilterChipDefaults.Height) / 2).coerceAtLeast(0.dp)
                     Column(Modifier.padding(top = BarInset - chipTouchInset)) {
                         FilterRow(vm, filter, categories, editCategories)
                         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = BarInset), verticalAlignment = Alignment.CenterVertically) {

@@ -32,7 +32,7 @@ object BackupSerializer {
 
     private const val EXT = "broccoli"
 
-    fun toJsonLd(recipe: Recipe, imagePath: String?): String {
+    fun toJsonLd(recipe: Recipe, imagePath: String?, lastCookedAt: Long = recipe.lastCookedAt): String {
         val categories = recipe.categories.map { it.name }.sorted()
         val obj = buildJsonObject {
             put("@context", "https://schema.org")
@@ -55,7 +55,7 @@ object BackupSerializer {
                 put("uuid", recipe.uuid)
                 put("updatedAt", recipe.updatedAt)
                 put("favorite", recipe.isFavorite)
-                if (recipe.lastCookedAt > 0) put("lastCookedAt", recipe.lastCookedAt)
+                if (lastCookedAt > 0) put("lastCookedAt", lastCookedAt)
                 put("title", recipe.title)
                 put("description", recipe.description)
                 put("servings", recipe.servings)

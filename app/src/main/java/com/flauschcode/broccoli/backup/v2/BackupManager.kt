@@ -7,6 +7,7 @@ import androidx.core.content.FileProvider
 import com.flauschcode.broccoli.BuildConfig
 import com.flauschcode.broccoli.category.Category
 import com.flauschcode.broccoli.category.CategoryRepository
+import com.flauschcode.broccoli.backup.DataChanges
 import com.flauschcode.broccoli.recipe.Recipe
 import com.flauschcode.broccoli.recipe.RecipeRepository
 import com.flauschcode.broccoli.recipe.images.RecipeImageService
@@ -84,11 +85,12 @@ class BackupManager(
 
         val existing = recipes().map { ExistingRecipe(it.recipeId, it.uuid, it.updatedAt, it.title, it.source, it.imageName, it.lastCookedAt) }
         val actions = RestoreMerger.plan(existing, contents.items)
+        var cookedTaken = false
         for (action in actions) {
             val item = action.item
             if (action is MergeAction.Skip) {
                 // Ours is as new, but the backup's device may have cooked it since.
-                if (item.hasIdentity && item.recipe.lastCookedAt > 0) recipeRepository.takeCookedIfLater(item.recipe.uuid, item.recipe.lastCookedAt)
+                if (item.hasIdentity && item.recipe.lastCookedAt > 0 && recipeRepository.takeCookedIfLater(item.recipe.uuid, item.recipe.lastCookedAt)) cookedTaken = true
                 continue
             }
             val recipe = item.recipe
@@ -104,6 +106,7 @@ class BackupManager(
             }
             recipeRepository.insertOrUpdate(recipe, !item.hasIdentity).get()
         }
+        if (cookedTaken) DataChanges.notifyChanged()
         return RestoreMerger.summarize(actions)
     }
 
@@ -126,7 +129,9 @@ class BackupManager(
         val dir = File(app.cacheDir, "shared").apply { mkdirs() }
         val file = File(dir, BackupFormat.slug(recipe.title) + ".broccoli.zip")
         FileOutputStream(file).use { out ->
-            ZipWriteStore(out).use { writer(it).write(listOf(recipe), recipe.categories.map { c -> c.name }, BuildConfig.VERSION_NAME, Instant.now(), incremental = false) }
+            // Whether the sender likes or has cooked it is theirs, not part of the recipe.
+            val shared = Recipe(recipe).apply { uuid = recipe.uuid; updatedAt = recipe.updatedAt; isFavorite = false; lastCookedAt = 0 }
+            ZipWriteStore(out).use { writer(it).write(listOf(shared), recipe.categories.map { c -> c.name }, BuildConfig.VERSION_NAME, Instant.now(), incremental = false) }
         }
         val uri = FileProvider.getUriForFile(app, "${BuildConfig.APPLICATION_ID}.fileprovider", file)
         return Intent(Intent.ACTION_SEND).apply {

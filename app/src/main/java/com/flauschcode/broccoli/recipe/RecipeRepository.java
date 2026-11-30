@@ -3,7 +3,6 @@ package com.flauschcode.broccoli.recipe;
 import com.flauschcode.broccoli.backup.DataChanges;
 
 import androidx.lifecycle.LiveData;
-import androidx.room.Transaction;
 
 import com.flauschcode.broccoli.category.Category;
 import com.flauschcode.broccoli.category.CategoryRepository;
@@ -92,13 +91,20 @@ public class RecipeRepository {
         return favoriteStates;
     }
 
+    /**
+     * Saves an edit. The favourite flag and cooked time are not part of an edit, so the stored ones are kept: the
+     * recipe may have been favourited or cooked while it was open in the editor.
+     */
     public CompletableFuture<Long> insertOrUpdate(Recipe recipe) {
-        return insertOrUpdate(recipe, true);
+        return save(recipe, true, true);
     }
 
-    /** @param touch whether to stamp updatedAt with now; restores keep the backup's timestamp. */
-    @Transaction
+    /** Writes every field as given. @param touch whether to stamp updatedAt with now; restores keep the backup's timestamp. */
     public CompletableFuture<Long> insertOrUpdate(Recipe recipe, boolean touch) {
+        return save(recipe, touch, false);
+    }
+
+    private CompletableFuture<Long> save(Recipe recipe, boolean touch, boolean keepFlags) {
         if (touch || recipe.getUpdatedAt() == 0) {
             recipe.setUpdatedAt(System.currentTimeMillis());
         }
@@ -108,6 +114,11 @@ public class RecipeRepository {
                 recipe.getCategories().forEach(category -> recipeDAO.insert(new RecipeCategoryAssociation(recipeId, category.getCategoryId())));
                 return recipeId;
             } else {
+                Recipe stored = keepFlags ? recipeDAO.findById(recipe.getRecipeId()) : null;
+                if (stored != null) {
+                    recipe.setFavorite(stored.isFavorite());
+                    recipe.setLastCookedAt(stored.getLastCookedAt());
+                }
                 recipeDAO.update(recipe.getCoreRecipe());
                 List<RecipeCategoryAssociation> recipeCategoryAssociations = recipeDAO.getCategoriesFor(recipe.getRecipeId());
                 recipeCategoryAssociations.forEach(recipeDAO::delete);
@@ -117,8 +128,8 @@ public class RecipeRepository {
         }).whenComplete((id, e) -> DataChanges.notifyChanged());
     }
 
-    public CompletableFuture<Void> setFavorite(Recipe recipe, boolean favorite) {
-        return CompletableFuture.runAsync(() -> recipeDAO.setFavorite(recipe.getRecipeId(), favorite, System.currentTimeMillis()))
+    public CompletableFuture<Void> toggleFavorite(Recipe recipe) {
+        return CompletableFuture.runAsync(() -> recipeDAO.toggleFavorite(recipe.getRecipeId(), System.currentTimeMillis()))
                 .whenComplete((v, e) -> DataChanges.notifyChanged());
     }
 
@@ -128,14 +139,14 @@ public class RecipeRepository {
                 .whenComplete((v, e) -> DataChanges.notifyChanged());
     }
 
-    /** Runs on the caller's thread. */
-    public void takeCookedIfLater(String uuid, long at) {
-        recipeDAO.setCookedIfLater(uuid, at);
+    /** Runs on the caller's thread. Returns whether the time was taken; the caller reports the change to backups once. */
+    public boolean takeCookedIfLater(String uuid, long at) {
+        return recipeDAO.setCookedIfLater(uuid, at) > 0;
     }
 
-    /** Runs on the caller's thread. */
-    public void takeCookedIfLater(long recipeId, long at) {
-        recipeDAO.setCookedIfLater(recipeId, at);
+    /** Runs on the caller's thread. Returns whether the time was taken; the caller reports the change to backups once. */
+    public boolean takeCookedIfLater(long recipeId, long at) {
+        return recipeDAO.setCookedIfLater(recipeId, at) > 0;
     }
 
     /**

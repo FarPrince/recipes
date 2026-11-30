@@ -28,7 +28,7 @@ class RecipeDetailsViewModel(graph: ApplicationComponent, id: Long) : ViewModel(
 
     fun toggleFavorite() {
         val r = recipe.value ?: return
-        repository.setFavorite(r, !r.isFavorite)
+        repository.toggleFavorite(r)
     }
 
     /** Notes that the recipe was opened in cooking mode, for the "Recently cooked" sort. */
