@@ -1,5 +1,7 @@
 package com.flauschcode.broccoli.ui.recipes
 
+import com.flauschcode.broccoli.ui.components.Origins
+import com.flauschcode.broccoli.ui.components.returnOrigin
 import android.content.ClipboardManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -163,7 +165,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                     IconButton(onClick = { importing = true }, shapes = IconButtonDefaults.shapes()) {
                         Icon(Icons.Filled.Link, contentDescription = stringResource(R.string.import_from_web))
                     }
-                    IconButton(onClick = create, shapes = IconButtonDefaults.shapes()) {
+                    IconButton(onClick = create, shapes = IconButtonDefaults.shapes(), modifier = Modifier.returnOrigin(Origins.NEW_RECIPE)) {
                         Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_recipe))
                     }
                 },
@@ -381,6 +383,7 @@ fun RecipeCard(recipe: Recipe, images: RecipeImageService, onClick: () -> Unit, 
     Card(
         shape = CardShape,
         modifier = modifier
+            .returnOrigin(Origins.recipe(recipe.recipeId))
             .graphicsLayer { scaleX = squash; scaleY = squash }
             .clip(CardShape)
             .combinedClickable(interactionSource = interaction, indication = ripple(), onClick = onClick, onLongClick = onLongClick),
@@ -389,7 +392,7 @@ fun RecipeCard(recipe: Recipe, images: RecipeImageService, onClick: () -> Unit, 
         val hasImage = recipe.imageName.isNotEmpty()
         if (hasImage) {
             Box {
-                RecipeImage(recipe.imageName, images, Modifier.fillMaxWidth().aspectRatio(4f / 3f).sharedPhoto(recipe.recipeId, joinWhenEntering = false))
+                RecipeImage(recipe.imageName, images, Modifier.fillMaxWidth().aspectRatio(4f / 3f).sharedPhoto(recipe.recipeId, onPage = false))
                 if (recipe.isFavorite) FavoriteBadge(Modifier.align(Alignment.TopEnd).padding(8.dp))
             }
         }
@@ -397,7 +400,7 @@ fun RecipeCard(recipe: Recipe, images: RecipeImageService, onClick: () -> Unit, 
             Row(verticalAlignment = Alignment.Top) {
                 Text(
                     recipe.title, style = MaterialTheme.typography.titleMediumEmphasized, maxLines = 3, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f).then(if (hasImage) Modifier else Modifier.sharedTitle(recipe.recipeId, joinWhenEntering = false)),
+                    modifier = Modifier.weight(1f).then(if (hasImage) Modifier else Modifier.sharedTitle(recipe.recipeId, onPage = false)),
                 )
                 if (!hasImage && recipe.isFavorite) FavoriteBadge(Modifier.padding(start = 6.dp))
             }

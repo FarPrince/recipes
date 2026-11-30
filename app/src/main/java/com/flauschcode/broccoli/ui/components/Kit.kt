@@ -86,9 +86,11 @@ fun SegItem(
         supportingContent = supporting?.let { { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) } },
         leadingContent = leading, trailingContent = trailing,
         colors = ListItemDefaults.colors(containerColor = container),
-        modifier = modifier
+        // [modifier] goes inside the gap, so it sees the row itself (the Backup row is measured as a return origin).
+        modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = SegGap)
+            .then(modifier)
             .clip(segShape(index, count))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     )
@@ -182,7 +184,7 @@ fun TopLevelBar(
             TitlePill(fill, contentPadding = 0.dp) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     actions()
-                    IconButton(onClick = onSettings, shapes = IconButtonDefaults.shapes()) {
+                    IconButton(onClick = onSettings, shapes = IconButtonDefaults.shapes(), modifier = Modifier.returnOrigin(Origins.SETTINGS)) {
                         Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
                     }
                 }

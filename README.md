@@ -20,6 +20,10 @@ A personal fork of [Broccoli](https://github.com/flauschtrud/broccoli), rebuilt 
 - Clock-style timers with an exact alarm and a countdown notification. Volume keys turn the page.
 - Finishing a recipe records when you last cooked it.
 
+**Motion**
+- Opening a recipe flies its photo (or title) from the card into the page.
+- Going back, by the back button or following a predictive back swipe, the page shrinks into the card or button it was opened from: recipes into their card, Settings into its button, Backup into its row, Cooking into the Cook button.
+
 **Sections**
 - A line starting with `# ` in ingredients or directions is a section header (`# Dough`).
 

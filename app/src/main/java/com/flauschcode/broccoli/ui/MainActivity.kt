@@ -2,6 +2,8 @@ package com.flauschcode.broccoli.ui
 
 import android.content.Intent
 import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.tween
@@ -20,10 +22,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.core.animateDp
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import com.flauschcode.broccoli.ui.components.LocalPopupHost
 import com.flauschcode.broccoli.ui.components.PopupHost
 import com.flauschcode.broccoli.ui.components.BottomBars
@@ -34,6 +32,11 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import com.flauschcode.broccoli.ui.components.LocalNavAnimatedScope
 import com.flauschcode.broccoli.ui.components.LocalSharedTransition
+import com.flauschcode.broccoli.ui.components.LocalReturns
+import com.flauschcode.broccoli.ui.components.Origins
+import com.flauschcode.broccoli.ui.components.RETURN_MILLIS
+import com.flauschcode.broccoli.ui.components.ReturningPage
+import com.flauschcode.broccoli.ui.components.Returns
 import com.flauschcode.broccoli.ui.components.LocalSnackbar
 import com.flauschcode.broccoli.ui.components.LocalMessages
 import com.flauschcode.broccoli.ui.components.AppMessages
@@ -129,7 +132,8 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
     val messages = remember { AppMessages(appScope, snackbar) }
     val popups = remember { PopupHost() }
     val bottomBars = remember { BottomBars() }
-    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalMessages provides messages, LocalPopupHost provides popups, LocalBottomBars provides bottomBars) {
+    val returns = remember { Returns() }
+    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalMessages provides messages, LocalPopupHost provides popups, LocalBottomBars provides bottomBars, LocalReturns provides returns) {
     Box(Modifier.fillMaxSize()) {
     Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
         SharedTransitionLayout {
@@ -137,16 +141,24 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
         // The theme's springs, like every other animation in the app.
         val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
         val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+        val settle = scaleIn(spatial, initialScale = 0.96f)
+        val land = fadeOut(tween(150, delayMillis = RETURN_MILLIS - 150))
+        val goBack: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = { returns.goingBack(initialState.id); land }
         NavHost(
             nav, startDestination = RecipesRoute,
             // A new page fades in from 94% while the old one grows to 104%; going back reverses it.
             enterTransition = { fadeIn(effects) + scaleIn(spatial, initialScale = 0.94f) },
-            exitTransition = { fadeOut(effects) + scaleOut(spatial, targetScale = 1.04f) },
+            exitTransition = { returns.coveredOver(initialState.id); fadeOut(effects) + scaleOut(spatial, targetScale = 1.04f) },
             // Going back, the page underneath is already there in full (no fade), settling from 96%, while the
-            // page on top rounds its corners, follows the finger down to 90% and fades only at the very end. That
-            // late fade stays a delayed tween: a spring cannot wait, and predictive back needs the page solid until then.
-            popEnterTransition = { scaleIn(spatial, initialScale = 0.96f) },
-            popExitTransition = { scaleOut(spatial, targetScale = 0.9f) + fadeOut(tween(100, delayMillis = 300)) },
+            // page on top shrinks itself into the card or button it came from (ReturningPage), following the finger,
+            // and fades only as it lands. That late fade stays a delayed tween: a spring cannot wait, and predictive
+            // back needs the page solid until then.
+            popEnterTransition = { settle },
+            popExitTransition = goBack,
+            // A back swipe has its own pair, which NavHost uses instead of the two above and which by default only
+            // shrinks the page to 70% in the middle. It goes back the same way as the back button, following the finger.
+            predictivePopEnterTransition = { settle },
+            predictivePopExitTransition = { goBack() },
         ) {
             page<RecipesRoute> {
                 RecipesScreen(
@@ -162,7 +174,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
             page<CategoriesRoute> {
                 CategoriesScreen(open = { category -> recipes.setCategory(category); nav.popBackStack(RecipesRoute, inclusive = false) }, back = { nav.popBackStack() })
             }
-            page<DetailsRoute> { back ->
+            page<DetailsRoute>(origin = { Origins.recipe(it.id) }) { back ->
                 val id = back.toRoute<DetailsRoute>().id
                 RecipeDetailsScreen(
                     id = id,
@@ -174,7 +186,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                     category = { c -> recipes.showCategory(c); nav.popBackStack(RecipesRoute, inclusive = false) },
                 )
             }
-            page<EditorRoute> { back ->
+            page<EditorRoute>(origin = { if (it == EditorRoute()) Origins.NEW_RECIPE else null }) { back ->
                 val route = back.toRoute<EditorRoute>()
                 EditorScreen(
                     route = route,
@@ -185,14 +197,14 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                     },
                 )
             }
-            page<CookingRoute> { back -> CookingScreen(back.toRoute<CookingRoute>().id, close = { nav.popBackStack() }) }
-            page<SettingsRoute> {
+            page<CookingRoute>(origin = { Origins.cook(it.id) }) { back -> CookingScreen(back.toRoute<CookingRoute>().id, close = { nav.popBackStack() }) }
+            page<SettingsRoute>(origin = { Origins.SETTINGS }) {
                 SettingsScreen(
                     back = { nav.popBackStack() },
                     backup = { nav.navigate(BackupRoute) },
                 )
             }
-            page<BackupRoute> { BackupScreen(back = { nav.popBackStack() }) }
+            page<BackupRoute>(origin = { Origins.BACKUP }) { BackupScreen(back = { nav.popBackStack() }) }
         }
         }
         }
@@ -211,11 +223,13 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
 }
 
 /** A destination that hands its transition scope down, for the shared recipe photo. */
-private inline fun <reified T : Any> NavGraphBuilder.page(noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit) =
+private inline fun <reified T : Any> NavGraphBuilder.page(
+    noinline origin: (T) -> Any? = { null },
+    noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit) =
     composable<T> { entry ->
-        // A page on its way out has rounded corners, so the one being swiped away looks like a card.
-        val corner by transition.animateDp(label = "corner") { if (it == EnterExitState.PostExit) 32.dp else 0.dp }
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(corner))) {
+        // On its way out a page rounds its corners; going back, it shrinks into the card or button it came from.
+        val key = remember(entry) { origin(entry.toRoute<T>()) }
+        ReturningPage(entry.id, key, this@composable) {
             CompositionLocalProvider(LocalNavAnimatedScope provides this@composable) { content(entry) }
         }
     }

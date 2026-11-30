@@ -15,8 +15,8 @@ android {
         applicationId "com.flauschcode.broccoli.m3e"
         minSdkVersion 26
         targetSdk 37
-        versionCode 1040700 // versionMajor * 1000000 + versionMinor * 10000 + versionPatch * 100 + versionBuild
-        versionName "1.4.7-m3e"
+        versionCode 1040701 // versionMajor * 1000000 + versionMinor * 10000 + versionPatch * 100 + versionBuild
+        versionName "1.4.7-m3e.2"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

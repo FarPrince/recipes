@@ -1,5 +1,7 @@
 package com.flauschcode.broccoli.ui.details
 
+import com.flauschcode.broccoli.ui.components.Origins
+import com.flauschcode.broccoli.ui.components.returnOrigin
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -278,7 +280,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                                 r.imageName, vm.images,
                                 Modifier
                                     .graphicsLayer { if (list.firstVisibleItemIndex == 0) translationY = list.firstVisibleItemScrollOffset / 2f }
-                                    .fillMaxSize().sharedPhoto(r.recipeId),
+                                    .fillMaxSize().sharedPhoto(r.recipeId, onPage = true),
                             )
                         }
                         Block.NoPhoto -> Spacer(Modifier.statusBarsPadding().height(56.dp))
@@ -460,7 +462,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                 }
                 Surface(
                     onClick = cook, shape = MaterialTheme.shapes.large, color = TitleBarColors.back, contentColor = TitleBarColors.onBack,
-                    shadowElevation = 3.dp, modifier = Modifier.height(64.dp).animatedWidth { 64.dp + slot * folding * fold.value },
+                    shadowElevation = 3.dp, modifier = Modifier.returnOrigin(Origins.cook(r.recipeId)).height(64.dp).animatedWidth { 64.dp + slot * folding * fold.value },
                 ) {
                     Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = stringResource(R.string.cook_action))
@@ -495,7 +497,7 @@ private fun Header(r: Recipe, hashtag: (String) -> Unit, category: (Category) ->
         // Once it starts moving to the pill, the copy drawn over the page takes its place.
         Text(
             r.title, style = MaterialTheme.typography.headlineMediumEmphasized, onTextLayout = onTitleLayout,
-            modifier = (if (r.imageName.isEmpty()) Modifier.sharedTitle(r.recipeId) else Modifier).graphicsLayer { alpha = if (hidden()) 0f else 1f },
+            modifier = (if (r.imageName.isEmpty()) Modifier.sharedTitle(r.recipeId, onPage = true) else Modifier).graphicsLayer { alpha = if (hidden()) 0f else 1f },
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
             if (r.servings.isNotBlank()) InfoPill(Icons.Outlined.People, r.servings, Modifier.align(Alignment.CenterVertically))
