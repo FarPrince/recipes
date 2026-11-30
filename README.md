@@ -1,14 +1,56 @@
-# Broccoli M3E (fork)
+# Recipes
 
-A fork of [Broccoli](https://github.com/flauschtrud/broccoli) with:
+A personal fork of [Broccoli](https://github.com/flauschtrud/broccoli), rebuilt in Jetpack Compose with Material 3 Expressive. It is built and tested for one phone, a Samsung Galaxy S25+: release APKs contain only `arm64-v8a` native code.
 
-- **Material 3 Expressive UI in Jetpack Compose**: dynamic colour, expressive motion, segmented lists, a floating toolbar on recipes, a wavy progress bar in the cooking assistant, a bottom bar on phones and a rail on tablets.
-- **Recipe sections**: a line starting with `# ` in ingredients or directions is a section header (`# Dough`). The importer keeps sections from JSON-LD `HowToSection`, WP Recipe Maker, Tasty Recipes and Mediavine Create, and from generic blog headings. It falls back to microdata when a page has no JSON-LD.
-- **Plain backups**: a folder of schema.org JSON-LD recipes plus photos (e.g. `Download/Broccoli`, ready for Syncthing). Only changed recipes are written, backups run automatically after edits, and a zip export is available. Restoring merges by recipe ID instead of duplicating. Old `.broccoli-archive` and `.broccoli` files can still be restored.
+## What's different from Broccoli
 
-Installs alongside the original app (`com.flauschcode.broccoli.m3e`). To move your data, back up in the original app and restore the `.broccoli-archive` here.
+**Recipe list**
+- Staggered cards with the photo (when there is one), time, categories and description.
+- A floating bottom bar with search, filters (favourites, category, "how much time do I have"), clear filters and back-to-top.
+- Sort by A–Z, newest or recently cooked. Long-press a card to favourite, edit, share or delete (with Undo).
+
+**Recipe page**
+- A title that travels into a pill as you scroll, with the current section name; tap it for a "Jump to" outline.
+- A floating toolbar that folds into a Cook button.
+- Servings stepper with scaled amounts (ranges such as "2 to 3" scale too), and per-serving or whole-recipe nutrition.
+- Tap ingredients to tick them off. Timer chips under steps that mention a time. PDF export.
+
+**Cooking mode**
+- A wavy progress bar, section labels, and each step's own ingredients with scaled amounts.
+- Clock-style timers with an exact alarm and a countdown notification. Volume keys turn the page.
+- Finishing a recipe records when you last cooked it.
+
+**Sections**
+- A line starting with `# ` in ingredients or directions is a section header (`# Dough`).
+
+**Importing from the web**
+- JSON-LD (including `HowToSection`), WP Recipe Maker, Tasty, Mediavine, Zip and Dotdash cards, microdata, and a heading-based fallback for plain blog posts.
+- Keeps notes, full nutrition and ingredient groups.
+
+**Backups**
+- A folder of schema.org JSON-LD recipes plus photos (for example `Download/Recipes`, ready for Syncthing), with a `.nomedia` file so photos stay out of gallery apps.
+- Only changed recipes are written, and a backup runs automatically a couple of minutes after an edit. A zip export is also available.
+- Restoring merges by recipe ID: the newer edit wins, and the later cooked time is kept. Devices sharing one folder don't overwrite each other's cooked times.
+- Old `.broccoli-archive` and `.broccoli` files can still be restored.
+
+**Removed**
+- Seasonal calendar, About/Support screens, rating prompt, and the Play/F-Droid flavours.
+
+## Install
+
+Download `Recipes.apk` from the [latest release](https://github.com/FarPrince/recipes/releases/latest) and open it on the phone. It installs as `com.flauschcode.broccoli.m3e`, next to the original Broccoli. To move your recipes, make a backup in Broccoli and restore the `.broccoli-archive` in Recipes.
+
+## Build
+
+```bash
+./gradlew assembleRelease
+```
+
+The release build is signed with the local debug key, so it installs over a debug build without losing data. Unit tests run with `./gradlew testDebugUnitTest`.
 
 ---
+
+The original Broccoli README follows.
 
 # Broccoli
 
