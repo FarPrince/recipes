@@ -1,56 +1,22 @@
-# Recipes
+<h1 align="center">Recipes</h1>
 
-A personal fork of [Broccoli](https://github.com/flauschtrud/broccoli), rebuilt in Jetpack Compose with Material 3 Expressive. It is built and tested for one phone, a Samsung Galaxy S25+: release APKs contain only `arm64-v8a` native code. It needs Android 8 or newer.
+<p align="center">
+  <b>A personal recipe app for Android, in Material 3 Expressive.</b><br>
+  A fork of <a href="https://github.com/flauschtrud/broccoli">Broccoli</a> by flauschtrud, rebuilt in Jetpack Compose.
+</p>
 
-## What's different from Broccoli
+> **Credit:** this project is a fork of [Broccoli](https://github.com/flauschtrud/broccoli) by [flauschtrud](https://github.com/flauschtrud) and its contributors, and is licensed under the same **GPLv3** (see [LICENSE](LICENSE)). The original README is kept at the bottom. It's built and tested for one phone, a Samsung Galaxy S25+: release APKs contain only `arm64-v8a` code. Android 8 or newer.
 
-**Recipe list**
-- Staggered cards with the photo (when there is one), time, categories and description.
-- A floating bottom bar with search, filters (favourites, category, "how much time do I have"), clear filters and back-to-top.
-- Sort by A–Z, newest or recently cooked. Long-press a card to favourite, edit, share or delete (with Undo).
-- Categories are edited on their own page, reached from the category filter; deleting one can be undone.
+<!-- TODO screenshots of this fork (the images in fastlane/ are Broccoli's originals): docs/images/list.png, recipe.png, cooking.png -->
 
-**Recipe page**
-- A title that travels into a pill as you scroll, with the current section name; tap it for a "Jump to" outline.
-- A floating toolbar that folds into a Cook button, with edit, duplicate, share and PDF export.
-- Servings stepper with scaled amounts (ranges such as "2 to 3" scale too), and per-serving or whole-recipe nutrition.
-- Tap ingredients to tick them off. Timer chips under steps that mention a time.
-- Tap a category or a `#hashtag` in the text to see the recipe list filtered by it.
+## Highlights
 
-**Editor**
-- Ingredients and directions as rows: drag a row's handle to reorder, add sections, and remove lines with Undo. Pasting several lines splits them into rows.
-- A Text mode edits the same lines as plain text.
-- Save stays just above the keyboard, and leaving with unsaved changes asks first.
-
-**Cooking mode**
-- A wavy progress bar, section labels, and each step's own ingredients with scaled amounts.
-- Clock-style timers with an exact alarm and a countdown notification. Volume keys turn the page.
-- Finishing a recipe records when you last cooked it.
-
-**Motion**
-- Opening a recipe flies its photo (or title) from the card into the page.
-- Going back, by the back button or following a predictive back swipe, the page shrinks into the card or button it was opened from: recipes into their card, Settings into its button, Backup into its row, Cooking into the Cook button.
-
-**Sections**
-- A line starting with `# ` in ingredients or directions is a section header (`# Dough`).
-
-**Importing**
-- Share a recipe link from the browser to Recipes, or paste it under "Import from the web".
-- JSON-LD (including `HowToSection`), WP Recipe Maker, Tasty, Mediavine, Zip and Dotdash cards, microdata, and a heading-based fallback for plain blog posts.
-- Keeps notes, full nutrition and ingredient groups.
-- Opening a shared recipe file (`.broccoli.zip` or `.broccoli`) imports it into the editor.
-
-**Settings**
-- Light, dark or system theme, wallpaper colours (Android 12+), pure black in the dark theme, and a preferred category.
-
-**Backups**
-- A folder of schema.org JSON-LD recipes plus photos (for example `Download/Recipes`, ready for Syncthing), with a `.nomedia` file so photos stay out of gallery apps.
-- Only changed recipes are written, and a backup runs automatically a couple of minutes after an edit. "Back up now" and a zip export are also there.
-- Restoring merges by recipe ID: the newer edit wins, the later cooked time is kept, and nothing is deleted or duplicated. Devices sharing one folder don't overwrite each other's cooked times.
-- Restore from the backup folder, another folder, a zip export, or an old `.broccoli-archive` / `.broccoli` file.
-
-**Removed**
-- Seasonal calendar, About/Support screens, rating prompt, and the Play/F-Droid flavours.
+- **Recipe list** with staggered photo cards, search, filters ("how much time do I have") and sorting.
+- **Recipe page** with scaled servings, tick-off ingredients, timer chips and nutrition.
+- **Cooking mode** with a wavy progress bar, per-step ingredients and clock-style timers.
+- **Import from the web** by sharing a link: JSON-LD, popular recipe plugins, microdata and a fallback for plain blog posts.
+- **Backups** as plain schema.org JSON-LD recipes plus photos in a folder, ready for Syncthing. Restore merges, never deletes.
+- **Smooth motion:** shared-element transitions and predictive back.
 
 ## Install
 
@@ -70,11 +36,76 @@ The key the published releases are signed with is in `signing/debug.keystore` (t
 mkdir -p ~/.android && cp signing/debug.keystore ~/.android/debug.keystore
 ```
 
----
+<details>
+<summary><h2>Everything that's different from Broccoli</h2></summary>
 
-The original Broccoli README follows.
+**Recipe list**
+- Staggered cards with the photo (when there is one), time, categories and description.
+- A floating bottom bar with search, filters (favourites, category, "how much time do I have"), clear filters and back-to-top.
+- Sort by A–Z, newest or recently cooked. Long-press a card to favourite, edit, share or delete (with Undo).
+- Categories are edited on their own page, reached from the category filter; deleting one can be undone.
 
-# Broccoli
+
+**Recipe page**
+- A title that travels into a pill as you scroll, with the current section name; tap it for a "Jump to" outline.
+- A floating toolbar that folds into a Cook button, with edit, duplicate, share and PDF export.
+- Servings stepper with scaled amounts (ranges such as "2 to 3" scale too), and per-serving or whole-recipe nutrition.
+- Tap ingredients to tick them off. Timer chips under steps that mention a time.
+- Tap a category or a `#hashtag` in the text to see the recipe list filtered by it.
+
+
+**Editor**
+- Ingredients and directions as rows: drag a row's handle to reorder, add sections, and remove lines with Undo. Pasting several lines splits them into rows.
+- A Text mode edits the same lines as plain text.
+- Save stays just above the keyboard, and leaving with unsaved changes asks first.
+
+
+**Cooking mode**
+- A wavy progress bar, section labels, and each step's own ingredients with scaled amounts.
+- Clock-style timers with an exact alarm and a countdown notification. Volume keys turn the page.
+- Finishing a recipe records when you last cooked it.
+
+
+**Motion**
+- Opening a recipe flies its photo (or title) from the card into the page.
+- Going back, by the back button or following a predictive back swipe, the page shrinks into the card or button it was opened from: recipes into their card, Settings into its button, Backup into its row, Cooking into the Cook button.
+
+
+**Sections**
+- A line starting with `# ` in ingredients or directions is a section header (`# Dough`).
+
+
+**Importing**
+- Share a recipe link from the browser to Recipes, or paste it under "Import from the web".
+- JSON-LD (including `HowToSection`), WP Recipe Maker, Tasty, Mediavine, Zip and Dotdash cards, microdata, and a heading-based fallback for plain blog posts.
+- Keeps notes, full nutrition and ingredient groups.
+- Opening a shared recipe file (`.broccoli.zip` or `.broccoli`) imports it into the editor.
+
+
+**Settings**
+- Light, dark or system theme, wallpaper colours (Android 12+), pure black in the dark theme, and a preferred category.
+
+
+**Backups**
+- A folder of schema.org JSON-LD recipes plus photos (for example `Download/Recipes`, ready for Syncthing), with a `.nomedia` file so photos stay out of gallery apps.
+- Only changed recipes are written, and a backup runs automatically a couple of minutes after an edit. "Back up now" and a zip export are also there.
+- Restoring merges by recipe ID: the newer edit wins, the later cooked time is kept, and nothing is deleted or duplicated. Devices sharing one folder don't overwrite each other's cooked times.
+- Restore from the backup folder, another folder, a zip export, or an old `.broccoli-archive` / `.broccoli` file.
+
+
+**Removed**
+- Seasonal calendar, About/Support screens, rating prompt, and the Play/F-Droid flavours.
+
+</details>
+
+## License and credits
+
+GPLv3, the same as Broccoli. See [LICENSE](LICENSE). Original app and README: [flauschtrud/broccoli](https://github.com/flauschtrud/broccoli). Thanks to Broccoli's translators and contributors, listed in the original README below.
+
+<details>
+<summary><h2>The original Broccoli README</h2></summary>
+
+#### Broccoli
 
 ![Android CI](https://github.com/flauschtrud/broccoli/actions/workflows/build.yml/badge.svg)
 ![Publish to Google Play Closed Testing](https://github.com/flauschtrud/broccoli/actions/workflows/play-prerelease.yml/badge.svg)
@@ -163,3 +194,5 @@ Available regions for:
 - North America (colder)
 - North America (warmer)
 - Japan (thanks a lot to [FileX](https://github.com/cd-FileX) for creating this calendar!)
+
+</details>
