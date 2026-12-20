@@ -2,7 +2,7 @@ package com.flauschcode.broccoli.ui.components
 
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.EnterExitState
-import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDp
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.snap
@@ -111,7 +111,7 @@ fun ReturningPage(id: String, origin: Any?, scope: AnimatedVisibilityScope, cont
     // Only a page going back takes the return's time; one being covered over leaves as soon as its fade ends. The
     // NavHost's pop exit marks the page before this spec is read.
     val gone = transition.animateFloat(
-        transitionSpec = { if (returns?.isGoingBack(id) == true) tween(RETURN_MILLIS, easing = LinearOutSlowInEasing) else snap() },
+        transitionSpec = { if (returns?.isGoingBack(id) == true) tween(RETURN_MILLIS, easing = FastOutSlowInEasing) else snap() },
         label = "return",
     ) { if (it == EnterExitState.PostExit) 1f else 0f }
     val corner = transition.animateDp(label = "corner") { if (it == EnterExitState.PostExit) Corner.xlPlus else 0.dp }

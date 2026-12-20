@@ -32,13 +32,9 @@ Download `Recipes.apk` from the [latest release](https://github.com/FarPrince/re
 ./gradlew assembleRelease
 ```
 
-The release build is signed with the local debug key, so it installs over a debug build without losing data. Unit tests run with `./gradlew testDebugUnitTest`.
+The release build is signed with the repo's debug key, so it installs over a debug build without losing data. Unit tests run with `./gradlew testDebugUnitTest`.
 
-The key the published releases are signed with is in `signing/debug.keystore` (the standard debug keystore: password `android`, alias `androiddebugkey`). On a new computer, copy it to `~/.android/debug.keystore` before building, or new builds won't install over the app on the phone without uninstalling it first, which erases its recipes:
-
-```bash
-mkdir -p ~/.android && cp signing/debug.keystore ~/.android/debug.keystore
-```
+The key the published releases are signed with is in `signing/debug.keystore` (the standard debug keystore: password `android`, alias `androiddebugkey`). `app/build.gradle` uses it directly for debug and release builds, so any computer produces builds that install over the app on the phone.
 
 <details>
 <summary><h2>Everything that's different from Broccoli</h2></summary>

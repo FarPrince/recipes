@@ -33,6 +33,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.TextRange
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -196,8 +199,8 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
                 )
                 Field(vm.description, { vm.description = it }, R.string.description)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Field(vm.servings, { vm.servings = it }, R.string.servings, Modifier.weight(1f), singleLine = true)
-                    Field(vm.time, { vm.time = it }, R.string.preparation_time, Modifier.weight(1f), singleLine = true)
+                    Field(vm.servings, { vm.servings = it }, R.string.servings, Modifier.weight(1f), singleLine = true, keyboardType = KeyboardType.Number)
+                    Field(vm.time, { vm.time = clockInput(it) }, R.string.preparation_time, Modifier.weight(1f), singleLine = true, keyboardType = KeyboardType.Number, placeholder = "h:mm", cursorAtEnd = true)
                 }
                 Field(vm.source, { vm.source = it }, R.string.source, singleLine = true, imeAction = ImeAction.Done)
 
@@ -244,14 +247,32 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
     )
 }
 
+/** Typed digits become h:mm (135 -> 1:35). Free text that came with an imported recipe ("1h 15m") is left alone. */
+private fun clockInput(input: String): String {
+    if (input.any { !it.isDigit() && it != ':' }) return input
+    val d = input.filter { it.isDigit() }.take(4)
+    return if (d.length <= 2) d else d.dropLast(2) + ":" + d.takeLast(2)
+}
+
 @Composable
-private fun Field(value: String, onChange: (String) -> Unit, label: Int, modifier: Modifier = Modifier, singleLine: Boolean = false, imeAction: ImeAction = ImeAction.Next) {
+private fun Field(value: String, onChange: (String) -> Unit, label: Int, modifier: Modifier = Modifier, singleLine: Boolean = false, imeAction: ImeAction = ImeAction.Next, keyboardType: KeyboardType = KeyboardType.Text, placeholder: String? = null, cursorAtEnd: Boolean = false) {
     // Single-line fields move on with Next (the last one says Done); multi-line ones keep Enter for new lines.
-    OutlinedTextField(
-        value = value, onValueChange = onChange, label = { Text(stringResource(label)) }, singleLine = singleLine,
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = if (singleLine) imeAction else ImeAction.Default),
-        shape = FieldShape, modifier = modifier.fillMaxWidth().padding(bottom = 8.dp),
-    )
+    val labelText: @Composable () -> Unit = { Text(stringResource(label)) }
+    val hint: (@Composable () -> Unit)? = placeholder?.let { { Text(it) } }
+    val options = KeyboardOptions(keyboardType = keyboardType, capitalization = KeyboardCapitalization.Sentences, imeAction = if (singleLine) imeAction else ImeAction.Default)
+    val fieldModifier = modifier.fillMaxWidth().padding(bottom = 8.dp)
+    if (cursorAtEnd) {
+        // Reformatting (1:12 after typing 112) leaves a plain String field's cursor where it was, so the next digit lands mid-text. Keep it at the end.
+        OutlinedTextField(
+            value = TextFieldValue(value, TextRange(value.length)), onValueChange = { onChange(it.text) }, label = labelText, singleLine = singleLine,
+            placeholder = hint, keyboardOptions = options, shape = FieldShape, modifier = fieldModifier,
+        )
+    } else {
+        OutlinedTextField(
+            value = value, onValueChange = onChange, label = labelText, singleLine = singleLine,
+            placeholder = hint, keyboardOptions = options, shape = FieldShape, modifier = fieldModifier,
+        )
+    }
 }
 
 @Composable

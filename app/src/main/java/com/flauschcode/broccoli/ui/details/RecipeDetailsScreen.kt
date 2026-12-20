@@ -563,7 +563,8 @@ private fun blocksFor(r: Recipe, labels: Labels): List<Block> = buildList {
 @Composable
 private fun IngredientsTitle(r: Recipe, vm: RecipeDetailsViewModel, scale: Float, setScale: (Float) -> Unit) {
     val haptics = LocalHapticFeedback.current
-    Row(Modifier.padding(horizontal = 20.dp).padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    // The stepper's right edge lines up with the ingredient rows below (16dp), with a gap before the first row.
+    Row(Modifier.padding(start = 20.dp, end = 16.dp).padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         SectionTitle(stringResource(R.string.ingredients), Modifier.weight(1f))
         val base = vm.baseServings(r)
         if (base != null) {
