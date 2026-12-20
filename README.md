@@ -7,7 +7,11 @@
 
 > **Credit:** this project is a fork of [Broccoli](https://github.com/flauschtrud/broccoli) by [flauschtrud](https://github.com/flauschtrud) and its contributors, and is licensed under the same **GPLv3** (see [LICENSE](LICENSE)). The original README is kept at the bottom. It's built and tested for one phone, a Samsung Galaxy S25+: release APKs contain only `arm64-v8a` code. Android 8 or newer.
 
-<!-- TODO screenshots of this fork (the images in fastlane/ are Broccoli's originals): docs/images/list.png, recipe.png, cooking.png -->
+<p align="center">
+  <img src="docs/images/list.png" width="230" alt="The recipe list: staggered photo cards with title, time and a short description">
+  <img src="docs/images/recipe.png" width="230" alt="A recipe page with a large photo, servings and time chips and a scalable ingredient list">
+  <img src="docs/images/cooking.png" width="230" alt="Cooking mode: a wavy progress bar and the ingredients for the first step">
+</p>
 
 ## Highlights
 
