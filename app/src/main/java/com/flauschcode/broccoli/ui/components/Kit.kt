@@ -160,34 +160,28 @@ fun InfoRow(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
 }
 
 /**
- * The bar at the top of every top-level page: the page's own content (a search field or a title) on the left,
- * and the settings button always in the same place on the right.
+ * The bar at the top of every top-level page: one rounded frame (rounded at the bottom) with the page's title on
+ * the left and all of its buttons grouped on the right, the settings button last and always in the same place.
  */
 @Composable
 fun TopLevelBar(
     onSettings: () -> Unit, modifier: Modifier = Modifier,
-    fill: () -> Float = { 0f },
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
-    // No bar: the title and the buttons sit in two pills that take the toolbar colour as content scrolls beneath them.
-    val content0 = MaterialTheme.colorScheme.onSurface
-    val tint = androidx.compose.ui.graphics.lerp(content0, TitleBarColors.onPill, fill().coerceIn(0f, 1f))
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides tint) {
+    androidx.compose.material3.Surface(
+        modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
         Row(
-            modifier.fillMaxWidth().statusBarScrim(fill).statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp).height(56.dp),
+            Modifier.statusBarsPadding().padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp).height(48.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(Modifier.weight(1f)) {
-                TitlePill(fill, contentPadding = 14.dp) { Row(verticalAlignment = Alignment.CenterVertically, content = content) }
-            }
-            TitlePill(fill, contentPadding = 0.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    actions()
-                    IconButton(onClick = onSettings, shapes = IconButtonDefaults.shapes(), modifier = Modifier.returnOrigin(Origins.SETTINGS)) {
-                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
-                    }
-                }
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = content)
+            actions()
+            IconButton(onClick = onSettings, shapes = IconButtonDefaults.shapes(), modifier = Modifier.returnOrigin(Origins.SETTINGS)) {
+                Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
             }
         }
     }

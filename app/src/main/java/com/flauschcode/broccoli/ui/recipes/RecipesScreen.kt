@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.windowInsetsPadding
 import com.flauschcode.broccoli.ui.components.sharedPhoto
 import kotlinx.coroutines.launch
@@ -141,16 +141,13 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
     val context = LocalContext.current
     val messages = LocalMessages.current
     val haptics = LocalHapticFeedback.current
-    // The title and button pills fill in with colour once cards are scrolling underneath them.
     // When a filter, the search or the order changes, the cards deal in again, one after another.
     val dealtAt = remember(recipes) { vm.dealFor(Triple(filter, sort, recipes != null)) }
-    val topFill by animateFloatAsState(if (grid.canScrollBackward) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "top")
 
     Scaffold(
         topBar = {
             TopLevelBar(
                 onSettings = settings,
-                fill = { topFill },
                 actions = {
                     Box {
                         IconButton(onClick = { sortMenu = true }, shapes = IconButtonDefaults.shapes()) {
@@ -174,16 +171,15 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
             }
         },
         bottomBar = {
-            // A floating bar with rounded corners, above the navigation bar; the grid scrolls under and around it,
-            // and it rides up with the keyboard.
-            Box(Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).padding(start = 12.dp, end = 12.dp, bottom = 12.dp).bottomBarOf(BottomBarPage.RECIPES)) {
+            // The bar docked at the bottom, rounded on its top corners (the top bar, inverted); it rides up with the keyboard.
+            Box(Modifier.windowInsetsPadding(WindowInsets.ime).bottomBarOf(BottomBarPage.RECIPES)) {
                 Surface(
-                    shape = RoundedCornerShape(36.dp), color = MaterialTheme.colorScheme.surfaceContainer,
-                    shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     // A chip already sits below the top of its larger touch target, so that part of the inset comes free.
                     val chipTouchInset = ((LocalMinimumInteractiveComponentSize.current.takeOrElse { 0.dp } - FilterChipDefaults.Height) / 2).coerceAtLeast(0.dp)
-                    Column(Modifier.padding(top = BarInset - chipTouchInset)) {
+                    Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime)).padding(top = BarInset - chipTouchInset)) {
                         FilterRow(vm, filter, categories, editCategories)
                         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = BarInset), verticalAlignment = Alignment.CenterVertically) {
                             SlideButton(
@@ -254,7 +250,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
     if (importing) ImportDialog(onDismiss = { importing = false }, onImport = { importing = false; importUrl(it) })
 }
 
-/** The gap between the floating bar's edges and what it holds: above the chips' visible tops and below the search pill. */
+/** The gap between the bar's edges and what it holds: above the chips' visible tops and below the search pill. */
 private val BarInset = 20.dp
 
 /**
