@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.graphicsLayer
 import com.flauschcode.broccoli.ui.components.ConfirmButton
@@ -129,6 +130,10 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
     val haptics = LocalHapticFeedback.current
     // When a filter, the search or the order changes, the cards deal in again, one after another.
     val dealtAt = remember(recipes) { vm.dealFor(Triple(filter, sort, recipes != null)) }
+    // Cards that were already on screen glide to their new place; only the ones that appear deal in.
+    val onScreen = remember { object { var ids = emptySet<Long>() } }
+    val known = remember(dealtAt) { onScreen.ids }
+    SideEffect { onScreen.ids = recipes?.map { it.recipeId }?.toSet().orEmpty() }
 
     PageFrame(
         top = {
@@ -137,7 +142,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                 actions = listOf(
                     { shape, width ->
                         Box {
-                            BarTile({ sortMenu = true }, shape, width) { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort)) }
+                            BarTile({ sortMenu = true }, shape, width, active = sortMenu) { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort)) }
                             KitMenu(expanded = sortMenu, onDismiss = { sortMenu = false }) {
                                 listOf(RecipeSort.TITLE to R.string.sort_title, RecipeSort.NEWEST to R.string.sort_newest, RecipeSort.COOKED to R.string.sort_cooked).forEach { (order, label) ->
                                     KitMenuItem(stringResource(label), selected = sort == order, onClick = { sortMenu = false; vm.setSort(order) })
@@ -204,7 +209,11 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                     )
                 }
                 else -> itemsIndexed(list, key = { _, r -> r.recipeId }) { index, recipe ->
-                    Box(Modifier.dealIn(dealtAt, index)) {
+                    Box(
+                        Modifier
+                            .animateItem(fadeInSpec = null, placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec())
+                            .dealIn(dealtAt, index, recipe.recipeId in known),
+                    ) {
                         RecipeCard(
                             recipe, vm.images, onClick = { open(recipe.recipeId) },
                             onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); cardMenu = recipe.recipeId },
@@ -259,7 +268,7 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
         Box(Modifier.weight(1f)) {
             val max = filter.maxMinutes
             FilterChip(
-                selected = max != null, onClick = { timeMenu = true }, modifier = Modifier.fillMaxWidth(),
+                selected = max != null || timeMenu, onClick = { timeMenu = true }, modifier = Modifier.fillMaxWidth(),
                 label = {
                     Centered {
                         Icon(Icons.Outlined.Schedule, contentDescription = stringResource(R.string.time_filter), modifier = Modifier.size(FilterChipDefaults.IconSize))
@@ -299,7 +308,7 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
         Box(Modifier.weight(1f)) {
             // Just the arrow until a category is chosen; then its name too.
             FilterChip(
-                selected = chosen != null, onClick = { menu = true }, modifier = Modifier.fillMaxWidth(),
+                selected = chosen != null || menu, onClick = { menu = true }, modifier = Modifier.fillMaxWidth(),
                 label = {
                     Centered {
                         if (chosenName != null) Text(chosenName, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(end = 4.dp))
@@ -324,8 +333,8 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
  * scroll into view later, long after the deal, just appear.
  */
 @Composable
-private fun Modifier.dealIn(dealtAt: Long, index: Int): Modifier {
-    val fresh = remember(dealtAt) { android.os.SystemClock.uptimeMillis() - dealtAt < 400 }
+private fun Modifier.dealIn(dealtAt: Long, index: Int, known: Boolean = false): Modifier {
+    val fresh = remember(dealtAt) { !known && android.os.SystemClock.uptimeMillis() - dealtAt < 400 }
     val p = remember(dealtAt) { androidx.compose.animation.core.Animatable(if (fresh) 0f else 1f) }
     androidx.compose.runtime.LaunchedEffect(dealtAt) {
         if (fresh) {

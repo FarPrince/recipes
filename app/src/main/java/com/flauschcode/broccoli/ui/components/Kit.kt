@@ -33,7 +33,20 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.toShape
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.shape.CornerBasedShape
+import androidx.compose.foundation.shape.CornerSize
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.util.lerp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Density
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -172,15 +185,51 @@ val barColor: Color
 /** One button of the bar's group: a filled tile, as in the mock-up. [shape] says whether it is an end or a middle one. */
 typealias BarAction = @Composable (shape: androidx.compose.ui.graphics.Shape, width: androidx.compose.ui.unit.Dp) -> Unit
 
-/** A filled tile for a bar button. */
+/** [base] with all four corners moved toward the same moderate radius as [morph] goes from 0 to 1. */
+private class SquareUp(val base: CornerBasedShape, val morph: () -> Float) : Shape {
+    override fun createOutline(
+        size: Size, layoutDirection: LayoutDirection, density: Density,
+    ): Outline {
+        val open = with(density) { 12.dp.toPx() }
+        val limit = size.minDimension / 2
+        val k = morph()
+        fun r(c: CornerSize) = lerp(c.toPx(size, density), open, k).coerceIn(0f, limit)
+        return Outline.Rounded(
+            RoundRect(
+                0f, 0f, size.width, size.height,
+                topLeftCornerRadius = CornerRadius(r(base.topStart)),
+                topRightCornerRadius = CornerRadius(r(base.topEnd)),
+                bottomRightCornerRadius = CornerRadius(r(base.bottomEnd)),
+                bottomLeftCornerRadius = CornerRadius(r(base.bottomStart)),
+            ),
+        )
+    }
+}
+
+/**
+ * A filled tile for a bar button. While it is pressed, and while [active] (the menu it opens is out), all four of its
+ * corners spring to the same radius, and when active its fill turns lighter; both spring back after.
+ */
 @Composable
 fun BarTile(
-    onClick: () -> Unit, shape: androidx.compose.ui.graphics.Shape, width: androidx.compose.ui.unit.Dp,
-    modifier: Modifier = Modifier, content: @Composable () -> Unit,
+    onClick: () -> Unit, shape: Shape, width: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier, active: Boolean = false, content: @Composable () -> Unit,
 ) {
+    val c = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val morph = androidx.compose.animation.core.animateFloatAsState(if (pressed || active) 1f else 0f, motion.fastSpatialSpec(), label = "tileMorph")
+    val fill by androidx.compose.animation.animateColorAsState(
+        if (active) lerp(c.surfaceContainerHigh, c.onSurface, 0.2f) else c.surfaceContainerHigh,
+        motion.fastEffectsSpec(), label = "tileFill",
+    )
+    val morphed = remember(shape) {
+        if (shape is CornerBasedShape) SquareUp(shape) { morph.value } else shape
+    }
     Surface(
-        onClick = onClick, shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface, modifier = modifier.size(width = width, height = 44.dp),
+        onClick = onClick, interactionSource = interaction, shape = morphed, color = fill,
+        contentColor = c.onSurface, modifier = modifier.size(width = width, height = 44.dp),
     ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() } }
 }
 
