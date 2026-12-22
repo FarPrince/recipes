@@ -204,7 +204,7 @@ fun PageBar(
 ) {
     Row(
         modifier.fillMaxWidth().background(barColor).statusBarsPadding()
-            .padding(start = if (leading == null) 20.dp else 12.dp, end = 12.dp, top = 8.dp).height(64.dp),
+            .padding(start = if (leading == null) 20.dp else 14.dp, end = 14.dp, top = 8.dp).height(64.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) { leading(); Spacer(Modifier.size(12.dp)) }
@@ -215,18 +215,17 @@ fun PageBar(
 
 @Composable
 fun BarBack(onClick: () -> Unit) {
-    // The same round tonal chip as in Budget (and PCRM's circle): 44 dp, on the raised surface colour.
+    // PCRM's back button.
     BarChip(onClick) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
 }
 
-/** A round tonal button for the leading side of a bar: back, or close. */
+/** The round button at the leading side of a bar (back, or close), as in PCRM: a circle on the raised surface colour. */
 @Composable
 fun BarChip(onClick: () -> Unit, content: @Composable () -> Unit) {
-    androidx.compose.material3.FilledTonalIconButton(
-        onClick = onClick, shapes = IconButtonDefaults.shapes(),
-        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
-        modifier = Modifier.size(44.dp),
-    ) { content() }
+    val c = MaterialTheme.colorScheme
+    Surface(shape = CircleShape, color = c.surfaceContainerHigh, contentColor = c.onSurface) {
+        IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) { content() }
+    }
 }
 
 /** How a page title looks in the bar, the same in every app. */
