@@ -114,7 +114,8 @@ fun ReturningPage(id: String, origin: Any?, scope: AnimatedVisibilityScope, cont
         transitionSpec = { if (returns?.isGoingBack(id) == true) tween(RETURN_MILLIS, easing = FastOutSlowInEasing) else snap() },
         label = "return",
     ) { if (it == EnterExitState.PostExit) 1f else 0f }
-    val corner = transition.animateDp(label = "corner") { if (it == EnterExitState.PostExit) 0.dp else 0.dp // PCRM does not round the page going back }
+    // PCRM does not round the page going back, so neither does this.
+    val corner = transition.animateDp(label = "corner") { 0.dp }
     // The page's place before it is moved: the origin is measured from here, since the shrunk page cannot measure itself.
     val frame = remember { Placed() }
     // Where the origin last was during this return, so the page keeps heading there if the origin leaves or the list
