@@ -199,17 +199,23 @@ fun BottomEdge() {
 fun PageBar(
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
-    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+    actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
     title: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     Row(
         modifier.fillMaxWidth().background(barColor).statusBarsPadding()
-            .padding(start = if (leading == null) 20.dp else 14.dp, end = 14.dp, top = 8.dp).height(64.dp),
+            .padding(start = if (leading == null) 20.dp else 14.dp, end = 14.dp).height(56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) { leading(); Spacer(Modifier.size(12.dp)) }
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = title)
-        actions()
+        // The page's buttons grouped in one rounded pill on the right, as in the mock-up and PCRM.
+        if (actions != null) Surface(
+            shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
+        }
     }
 }
 

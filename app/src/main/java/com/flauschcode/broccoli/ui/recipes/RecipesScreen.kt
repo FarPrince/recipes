@@ -169,7 +169,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                     }
                 },
             ) {
-                Text(stringResource(R.string.recipes), style = MaterialTheme.typography.headlineMediumEmphasized)
+                com.flauschcode.broccoli.ui.components.BarTitle(stringResource(R.string.recipes))
             }
         },
         bottom = {
@@ -181,7 +181,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                 ) {
                     // A chip already sits below the top of its larger touch target, so that part of the inset comes free.
                     val chipTouchInset = ((LocalMinimumInteractiveComponentSize.current.takeOrElse { 0.dp } - FilterChipDefaults.Height) / 2).coerceAtLeast(0.dp)
-                    Column(Modifier.padding(top = BarInset - chipTouchInset)) {
+                    Column(Modifier.padding(top = (8.dp - chipTouchInset).coerceAtLeast(0.dp))) {
                         FilterRow(vm, filter, categories, editCategories)
                         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = BarInset), verticalAlignment = Alignment.CenterVertically) {
                             SlideButton(

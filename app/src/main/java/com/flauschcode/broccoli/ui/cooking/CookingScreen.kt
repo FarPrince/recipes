@@ -140,9 +140,9 @@ fun CookingScreen(id: Long, close: () -> Unit) {
             Column {
                 com.flauschcode.broccoli.ui.components.PageBar(
                     leading = { com.flauschcode.broccoli.ui.components.BarChip(close) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } },
-                    actions = {
-                        if (ingredientSections.isNotEmpty()) IconButton(shapes = IconButtonDefaults.shapes(), onClick = { scaling = true }) { Icon(Icons.Filled.Tune, stringResource(R.string.adjust_ingredients)) }
-                    },
+                    actions = if (ingredientSections.isEmpty()) null else ({
+                        IconButton(shapes = IconButtonDefaults.shapes(), onClick = { scaling = true }) { Icon(Icons.Filled.Tune, stringResource(R.string.adjust_ingredients)) }
+                    }),
                     title = { com.flauschcode.broccoli.ui.components.BarTitle(r.title) },
                 )
                 if (pages.isNotEmpty()) Box(Modifier.fillMaxWidth().background(com.flauschcode.broccoli.ui.components.barColor)) {

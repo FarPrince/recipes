@@ -186,7 +186,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
     // itself grows or shrinks to the new size. Nothing moves or scales, so nothing seems to come out of the page.
     val fade = motion0.fastEffectsSpec<Float>()
     val barSpec: AnimatedContentTransitionScope<PageChrome?>.() -> ContentTransform = {
-        fadeIn(fade) togetherWith fadeOut(fade) using SizeTransform(clip = true) { _, _ -> tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing) }
+        fadeIn(fade) togetherWith fadeOut(fade) using SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
     }
     // The bars are drawn here, outside any Scaffold, so they need the text and icon colour set for them: without it
     // the default is black, which disappears on the dark bar.
