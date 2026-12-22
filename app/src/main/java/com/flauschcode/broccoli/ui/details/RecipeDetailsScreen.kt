@@ -204,15 +204,21 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
     val toolbarHaptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val topInset = 0
+    var pageTitle by remember { mutableStateOf<TextLayoutResult?>(null) }
+    // Where the title lands in the top bar, in the screen's box, and the height of that line; and where the page starts.
+    var landing by remember { mutableStateOf(Offset.Zero) }
+    var landingHeight by remember { mutableIntStateOf(0) }
+    var screenBox by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var listPos by remember { mutableStateOf(Offset.Zero) }
     // The big title's top on screen, while its item is laid out.
-    fun pageTitleY(): Float? = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }?.let { it.offset + with(density) { 20.dp.toPx() } }
-    // How far the page's big title has scrolled off the top, 0 to 1: the bar shows the title as it goes.
+    fun pageTitleY(): Float? = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }?.let { listPos.y + it.offset + with(density) { 20.dp.toPx() } }
+    // How far the big title has travelled into the bar, 0 to 1: it moves over the last stretch before it reaches it.
     val titleRise by remember(density) {
         derivedStateOf {
-            val travel = with(density) { 24.dp.toPx() }
+            val travel = with(density) { 48.dp.toPx() }
             val y = pageTitleY()
             when {
-                y != null -> ((travel - y) / travel).coerceIn(0f, 1f)
+                y != null -> ((landing.y + travel - y) / travel).coerceIn(0f, 1f)
                 list.firstVisibleItemIndex > 1 -> 1f
                 else -> 0f
             }
@@ -243,16 +249,39 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
 
     val slot = 48.dp
     val hasToc = headings.size >= 2
+    Box(Modifier.fillMaxSize().onGloballyPositioned { screenBox = it }) {
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         containerColor = barColor,
         topBar = {
             // The recipe's title and the section you are in; the page's own big title is not repeated until it scrolls away.
             PageBar(leading = { BarBack(back) }, title = {
-                Column(Modifier.graphicsLayer { alpha = titleRise }) {
-                    Text(r.title, style = MaterialTheme.typography.titleLargeEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val current = sections.first
-                    if (current != null) Text(current, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
+                    Text(
+                        r.title, style = MaterialTheme.typography.titleMediumEmphasized,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .onGloballyPositioned { c ->
+                                landingHeight = c.size.height
+                                screenBox?.takeIf { it.isAttached }?.let { landing = it.localPositionOf(c, Offset.Zero) }
+                            }
+                            .graphicsLayer { alpha = if (titleRise <= 0f) 0f else handOver(titleRise) },
+                    )
+                    val (current, incoming) = sections
+                    val rise = { sections.third }
+                    // Each section name rolls in as its heading slides up to the bar.
+                    if (current != null || incoming != null) Box(Modifier.clipToBounds()) {
+                        val style = MaterialTheme.typography.labelMedium
+                        val color = MaterialTheme.colorScheme.onSurfaceVariant
+                        Text(
+                            current.orEmpty(), style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.graphicsLayer { val k = rise(); alpha = 1f - k; translationY = -k * size.height },
+                        )
+                        if (incoming != null) Text(
+                            incoming, style = style, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.graphicsLayer { val k = rise(); alpha = k; translationY = (1f - k) * size.height },
+                        )
+                    }
                 }
             })
         },
@@ -324,7 +353,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
         },
     ) { padding ->
         PagePanel(padding) {
-            LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize()) {
+            LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize().onGloballyPositioned { c -> screenBox?.takeIf { it.isAttached }?.let { listPos = it.localPositionOf(c, Offset.Zero) } }) {
                 itemsIndexed(blocks, key = { i, b -> b.key ?: "b$i" }) { _, block ->
                     when (block) {
                         // The photo scrolls at half speed inside its own rounded slot, so the page slides up over it.
@@ -337,7 +366,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                             )
                         }
                         Block.NoPhoto -> Spacer(Modifier.height(8.dp))
-                        Block.Header -> Header(r, hashtag, category, hidden = { false }) { }
+                        Block.Header -> Header(r, hashtag, category, hidden = { titleRise > 0f }) { pageTitle = it }
                         is Block.IngredientsTitle -> IngredientsTitle(r, vm, scale) { scale = it }
                         is Block.DirectionsTitle -> SectionTitle(stringResource(R.string.directions), Modifier.padding(horizontal = 20.dp).padding(top = 12.dp))
                         is Block.Sub -> SubHeader(block.title)
@@ -350,6 +379,40 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                 }
             }
         }
+    }
+    // The big title itself on its way up: drawn where the page has it, then shrinking and sliding into the bar. Lines
+    // after the first fold away as it goes, and the bar's own (ellipsized) title takes over at the end.
+    val pageStyle = MaterialTheme.typography.headlineMediumEmphasized
+    val barStyle = MaterialTheme.typography.titleMediumEmphasized
+    val shrink = barStyle.fontSize.value / pageStyle.fontSize.value
+    val titleColor = MaterialTheme.colorScheme.onSurface
+    BasicText(
+        r.title, style = pageStyle,
+        color = { titleColor },
+        modifier = Modifier
+            // Laid out at exactly the page title's width, so it wraps the same way.
+            .layout { m, c ->
+                val w = pageTitle?.layoutInput?.constraints?.maxWidth ?: (c.maxWidth - 40.dp.roundToPx())
+                val placeable = m.measure(Constraints(minWidth = 0, maxWidth = w))
+                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+            }
+            .graphicsLayer {
+                val t = titleRise
+                val p = settle(t)
+                alpha = if (t <= 0f) 0f else 1f - handOver(t)
+                val s = lerp(1f, shrink, p)
+                scaleX = s; scaleY = s
+                transformOrigin = TransformOrigin(0f, 0f)
+                val firstLine = pageTitle?.let { it.getLineBottom(0) - it.getLineTop(0) } ?: size.height
+                val landY = landing.y + (landingHeight - firstLine * shrink) / 2f
+                translationX = lerp(listPos.x + 20.dp.toPx(), landing.x, p)
+                translationY = lerp(pageTitleY() ?: landY, landY, p)
+            }
+            .drawWithContent {
+                val firstLine = pageTitle?.getLineBottom(0) ?: size.height
+                clipRect(bottom = lerp(size.height, firstLine, settle(titleRise))) { this@drawWithContent.drawContent() }
+            },
+    )
     }
 
     if (outline) OutlineSheet(

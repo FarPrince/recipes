@@ -2,6 +2,8 @@ package com.flauschcode.broccoli.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -163,13 +165,22 @@ fun InfoRow(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
 }
 
 /** The colour of the flat bars at the top and bottom, and of the backdrop around the page's rounded panel. */
-val barColor: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainer
+val barColor: Color
+    @Composable get() {
+        // Darker than the page in both themes: the darkest surface in dark, the dim surface in light.
+        val c = MaterialTheme.colorScheme
+        return if (c.surface.luminance() < 0.5f) c.surfaceContainerLowest else c.surfaceDim
+    }
+
+private val PanelShape = androidx.compose.foundation.shape.RoundedCornerShape(com.flauschcode.broccoli.ui.theme.Corner.xl)
 
 /** The page itself: a rounded panel between the two flat bars, with the bar colour showing around its corners. */
 @Composable
 fun PagePanel(padding: androidx.compose.foundation.layout.PaddingValues, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
     Box(
-        modifier.fillMaxSize().padding(padding).clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface),
+        modifier.fillMaxSize().padding(padding).padding(horizontal = 4.dp).padding(bottom = 4.dp)
+            .clip(PanelShape).background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, PanelShape),
         content = content,
     )
 }
