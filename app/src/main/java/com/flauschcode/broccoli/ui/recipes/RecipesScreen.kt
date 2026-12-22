@@ -67,6 +67,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -158,7 +159,14 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                 fill = { topFill },
                 actions = {
                     Box {
-                        IconButton(onClick = { sortMenu = true }, shapes = IconButtonDefaults.shapes()) {
+                        // The button squares up while its menu is out, and rounds again when the menu goes.
+                        IconToggleButton(
+                            checked = sortMenu, onCheckedChange = { sortMenu = it }, shapes = IconButtonDefaults.toggleableShapes(),
+                            colors = IconButtonDefaults.iconToggleButtonColors(
+                                checkedContainerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                checkedContentColor = MaterialTheme.colorScheme.onSurface,
+                            ),
+                        ) {
                             Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort))
                         }
                         KitMenu(expanded = sortMenu, onDismiss = { sortMenu = false }) {
