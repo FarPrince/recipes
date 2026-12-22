@@ -1,5 +1,7 @@
 package com.flauschcode.broccoli.ui.categories
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.flauschcode.broccoli.ui.components.LocalMessages
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,26 +10,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -43,11 +40,8 @@ import com.flauschcode.broccoli.ui.components.BarBack
 import com.flauschcode.broccoli.ui.components.BarTitle
 import com.flauschcode.broccoli.ui.components.PageFrame
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Alignment
 import com.flauschcode.broccoli.ui.components.SegItem
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.flauschcode.broccoli.ui.editor.CategoryNameDialog
 import com.flauschcode.broccoli.ui.graphViewModel
 import kotlinx.coroutines.flow.SharingStarted
