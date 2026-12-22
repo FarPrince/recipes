@@ -209,7 +209,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
     // Where the title lands in the top bar, in the screen's box, and the height of that line; and where the page starts.
     var landing by remember { mutableStateOf(Offset.Zero) }
     var landingHeight by remember { mutableIntStateOf(0) }
-    val screenBox = com.flauschcode.broccoli.ui.components.LocalRootCoords.current?.value
+    var screenBox by remember { mutableStateOf<LayoutCoordinates?>(null) }
     var listPos by remember { mutableStateOf(Offset.Zero) }
     // The big title's top on screen, while its item is laid out.
     fun pageTitleY(): Float? = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }?.let { listPos.y + it.offset + with(density) { 20.dp.toPx() } }
@@ -251,6 +251,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
     val slot = 48.dp
     val hasToc = headings.size >= 2
     PageFrame(
+        modifier = Modifier.onGloballyPositioned { screenBox = it },
         top = {
             // The recipe's title and the section you are in; the page's own big title is not repeated until it scrolls away.
             PageBar(leading = { BarBack(back) }, title = {

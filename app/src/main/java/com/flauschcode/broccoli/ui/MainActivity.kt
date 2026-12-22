@@ -67,11 +67,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onGloballyPositioned
-import com.flauschcode.broccoli.ui.components.ChromeHost
-import com.flauschcode.broccoli.ui.components.PageChrome
-import com.flauschcode.broccoli.ui.components.LocalChromeHost
-import com.flauschcode.broccoli.ui.components.LocalEntryId
-import com.flauschcode.broccoli.ui.components.LocalRootCoords
 import com.flauschcode.broccoli.ui.components.barColor
 import com.flauschcode.broccoli.ui.components.RETURN_MILLIS
 import com.flauschcode.broccoli.ui.theme.Corner
@@ -169,47 +164,15 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
     val popups = remember { PopupHost() }
     val bottomBars = remember { BottomBars() }
     val returns = remember { Returns() }
-    val chrome = remember { ChromeHost() }
-    val rootCoords = remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
     CompositionLocalProvider(
         LocalSnackbar provides snackbar, LocalMessages provides messages, LocalPopupHost provides popups, LocalBottomBars provides bottomBars,
-        LocalReturns provides returns, LocalChromeHost provides chrome, LocalRootCoords provides rootCoords,
+        LocalReturns provides returns,
     ) {
-    // The frame: the bars at the top and bottom stay while pages come and go; only the page between them (in its
-    // rounded panel) moves, and the bars change to the new page's size and buttons.
-    // While a back swipe is under way the bars already change to the page it goes back to, and change back if it is cancelled.
-    val goingTo = if (chrome.leavingId != null && chrome.leavingId == entry?.id) nav.previousBackStackEntry?.id else null
-    val target = (goingTo?.let { chrome.pages[it] }) ?: entry?.id?.let { chrome.pages[it] }
-    val shownState = remember { mutableStateOf<PageChrome?>(null) }
-    if (target != null && shownState.value !== target) shownState.value = target
-    val shown = shownState.value
-    val framed = shown?.framed ?: true
-    val motion0 = MaterialTheme.motionScheme
-    val margin by animateDpAsState(if (framed) 4.dp else 0.dp, motion0.defaultSpatialSpec(), label = "margin")
-    val corner by animateDpAsState(if (framed) Corner.xl else 0.dp, motion0.defaultSpatialSpec(), label = "corner")
-    val panelShape = RoundedCornerShape(corner)
-    // As PCRM changes a heading's name: the old one fades out and the new one fades in, in place, while the bar
-    // itself grows or shrinks to the new size. Nothing moves or scales, so nothing seems to come out of the page.
-    val fade = motion0.fastEffectsSpec<Float>()
-    val barSpec: AnimatedContentTransitionScope<PageChrome?>.() -> ContentTransform = {
-        fadeIn(fade) togetherWith fadeOut(fade) using SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
-    }
-    // The bars are drawn here, outside any Scaffold, so they need the text and icon colour set for them: without it
-    // the default is black, which disappears on the dark bar.
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-    Box(Modifier.fillMaxSize().background(barColor).onGloballyPositioned { rootCoords.value = it }) {
-        Column(Modifier.fillMaxSize().then(if (framed) Modifier.navigationBarsPadding().imePadding() else Modifier)) {
-            AnimatedContent(shown, transitionSpec = barSpec, label = "top bar", modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopStart) { c ->
-                Box(Modifier.fillMaxWidth()) { c?.top?.invoke() }
-            }
-            Box(
-                Modifier.weight(1f).fillMaxWidth().padding(start = margin, end = margin, bottom = margin, top = margin * 2)
-                    .clip(panelShape).background(MaterialTheme.colorScheme.surface)
-                    .then(if (framed) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, panelShape) else Modifier),
-            ) {
-                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
-                    SharedTransitionLayout {
-                    CompositionLocalProvider(LocalSharedTransition provides this) {
+    // Every page carries its own frame (bars and rounded panel), so going back moves the whole screen, as in PCRM.
+    Box(Modifier.fillMaxSize().background(barColor)) {
+    Surface(color = barColor, modifier = Modifier.fillMaxSize()) {
+        SharedTransitionLayout {
+        CompositionLocalProvider(LocalSharedTransition provides this) {
         // The theme's springs, like every other animation in the app.
         val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
         val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
@@ -230,7 +193,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
             predictivePopEnterTransition = { settle },
             predictivePopExitTransition = { goBack() },
         ) {
-            page<RecipesRoute>({ nav.currentBackStackEntry?.id }) {
+            page<RecipesRoute> {
                 RecipesScreen(
                     vm = recipes,
                     open = { nav.navigate(DetailsRoute(it)) },
@@ -241,10 +204,10 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                     editCategories = { nav.navigate(CategoriesRoute) },
                 )
             }
-            page<CategoriesRoute>({ nav.currentBackStackEntry?.id }) {
+            page<CategoriesRoute> {
                 CategoriesScreen(open = { category -> recipes.setCategory(category); nav.popBackStack(RecipesRoute, inclusive = false) }, back = { nav.popBackStack() })
             }
-            page<DetailsRoute>({ nav.currentBackStackEntry?.id }) { back ->
+            page<DetailsRoute> { back ->
                 val id = back.toRoute<DetailsRoute>().id
                 RecipeDetailsScreen(
                     id = id,
@@ -256,7 +219,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                     category = { c -> recipes.showCategory(c); nav.popBackStack(RecipesRoute, inclusive = false) },
                 )
             }
-            page<EditorRoute>({ nav.currentBackStackEntry?.id }) { back ->
+            page<EditorRoute> { back ->
                 val route = back.toRoute<EditorRoute>()
                 EditorScreen(
                     route = route,
@@ -267,51 +230,40 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                     },
                 )
             }
-            page<CookingRoute>({ nav.currentBackStackEntry?.id }) { back -> CookingScreen(back.toRoute<CookingRoute>().id, close = { nav.popBackStack() }) }
-            page<SettingsRoute>({ nav.currentBackStackEntry?.id }) {
+            page<CookingRoute> { back -> CookingScreen(back.toRoute<CookingRoute>().id, close = { nav.popBackStack() }) }
+            page<SettingsRoute> {
                 SettingsScreen(
                     back = { nav.popBackStack() },
                     backup = { nav.navigate(BackupRoute) },
                 )
             }
-            page<BackupRoute>({ nav.currentBackStackEntry?.id }) { BackupScreen(back = { nav.popBackStack() }) }
+            page<BackupRoute> { BackupScreen(back = { nav.popBackStack() }) }
         }
-                    }
-                    }
-                }
-                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
-            }
-            AnimatedContent(shown, transitionSpec = barSpec, label = "bottom bar", modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomStart) { c ->
-                Box(Modifier.fillMaxWidth()) { c?.bottom?.invoke() }
-            }
         }
-        shown?.overlay?.invoke()
-        PopupLayer(popups)
+        }
     }
+    // Snackbars sit just above whatever the page has pinned to the bottom: Recipes' filters and search, the editor's Save.
+    val pinned = when {
+        destination?.hasRoute(RecipesRoute::class) == true -> bottomBars[BottomBarPage.RECIPES]
+        destination?.hasRoute(EditorRoute::class) == true -> bottomBars[BottomBarPage.EDITOR]
+        else -> null
+    }
+    val bottom = pinned ?: 16.dp
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = bottom))
+    PopupLayer(popups)
     }
     }
 }
 
 /** A destination that hands its transition scope down, for the shared recipe photo. */
 private inline fun <reified T : Any> NavGraphBuilder.page(
-    crossinline topId: () -> String?,
     noinline origin: (T) -> Any? = { null },
     noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit) =
     composable<T> { entry ->
         // On its way out a page rounds its corners; going back, it shrinks into the card or button it came from.
         val key = remember(entry) { origin(entry.toRoute<T>()) }
-        // Tell the frame when this page is the one a back swipe is moving away (its transition is heading out while it is still on top).
-        val host = LocalChromeHost.current
-        val heading = this@composable.transition.targetState == androidx.compose.animation.EnterExitState.PostExit
-        val onTop = topId() == entry.id
-        SideEffect {
-            if (host != null) {
-                if (heading && onTop) host.leavingId = entry.id else if (host.leavingId == entry.id) host.leavingId = null
-            }
-        }
-        DisposableEffect(entry.id) { onDispose { if (host != null && host.leavingId == entry.id) host.leavingId = null } }
         ReturningPage(entry.id, key, this@composable) {
-            CompositionLocalProvider(LocalNavAnimatedScope provides this@composable, LocalEntryId provides entry.id) {
+            CompositionLocalProvider(LocalNavAnimatedScope provides this@composable) {
                 // Each page is opaque, so while one shrinks away going back, the page under it does not show through.
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { content(entry) }
             }

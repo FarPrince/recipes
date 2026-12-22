@@ -1,64 +1,52 @@
 package com.flauschcode.broccoli.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.MutableState
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import com.flauschcode.broccoli.ui.theme.Corner
+
+private val PageShape = RoundedCornerShape(Corner.xl)
 
 /**
- * What a page puts in the frame around it: the bar at the top and the bar at the bottom. The frame lives above the
- * navigation, so going to another page moves only the page's content; the bars stay and change to the new page's
- * (their size and buttons animate). [overlay] draws over the whole frame, for a title that travels from the page
- * into the top bar. A page that is not [framed] (the cooking screen) has the whole window.
+ * A page's frame, as in PCRM: the bar at the top, the page itself in a rounded panel, and the bar at the bottom.
+ * Each page has its own, so going back moves the whole screen, bars included. [overlay] draws over the whole frame,
+ * for a title that travels from the page into the top bar.
  */
-@Stable
-class PageChrome {
-    var top by mutableStateOf<(@Composable () -> Unit)?>(null)
-    var bottom by mutableStateOf<(@Composable () -> Unit)?>(null)
-    var overlay by mutableStateOf<(@Composable () -> Unit)?>(null)
-    var framed by mutableStateOf(true)
-}
-
-/** The bars of the pages that are on screen, by back stack entry. */
-@Stable
-class ChromeHost {
-    val pages = mutableStateMapOf<String, PageChrome>()
-    /** The page being swiped away by a back gesture, so the bars can already show the page it goes back to. */
-    var leavingId by mutableStateOf<String?>(null)
-}
-
-val LocalChromeHost = staticCompositionLocalOf<ChromeHost?> { null }
-val LocalEntryId = compositionLocalOf<String?> { null }
-/** The frame's own coordinates, so an overlay can be placed in them. */
-val LocalRootCoords = staticCompositionLocalOf<MutableState<LayoutCoordinates?>?> { null }
-
-/** The page's bars, and then the page's content, which goes inside the frame's rounded panel. */
 @Composable
 fun PageFrame(
     top: (@Composable () -> Unit)?,
     bottom: (@Composable () -> Unit)? = null,
     overlay: (@Composable () -> Unit)? = null,
-    framed: Boolean = true,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val host = LocalChromeHost.current
-    val id = LocalEntryId.current
-    if (host != null && id != null) {
-        val chrome = remember(id) { PageChrome() }
-        SideEffect { chrome.top = top; chrome.bottom = bottom; chrome.overlay = overlay; chrome.framed = framed }
-        DisposableEffect(id) { host.pages[id] = chrome; onDispose { if (host.pages[id] === chrome) host.pages.remove(id) } }
+    // The bars are drawn outside any Scaffold, so they get the text and icon colour set here.
+    CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        Box(modifier.fillMaxSize().background(barColor)) {
+            Column(Modifier.fillMaxSize().navigationBarsPadding().imePadding()) {
+                Box(Modifier.fillMaxWidth()) { top?.invoke() }
+                Box(
+                    Modifier.weight(1f).fillMaxWidth().padding(start = 4.dp, end = 4.dp, bottom = 4.dp, top = 8.dp)
+                        .clip(PageShape).background(MaterialTheme.colorScheme.surface)
+                        .border(1.dp, MaterialTheme.colorScheme.outlineVariant, PageShape),
+                ) { content() }
+                Box(Modifier.fillMaxWidth()) { bottom?.invoke() }
+            }
+            overlay?.invoke()
+        }
     }
-    Box(Modifier.fillMaxSize()) { content() }
 }
