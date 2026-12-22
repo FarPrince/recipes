@@ -14,6 +14,7 @@ import androidx.compose.material3.IconButtonShapes
 import com.flauschcode.broccoli.ui.components.PageBar
 import com.flauschcode.broccoli.ui.components.BarBack
 import com.flauschcode.broccoli.ui.components.PageFrame
+import com.flauschcode.broccoli.ui.components.BarTitleStyle
 import com.flauschcode.broccoli.ui.components.barColor
 import com.flauschcode.broccoli.ui.components.TitlePill
 import com.flauschcode.broccoli.ui.components.TitleBarColors
@@ -255,7 +256,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
             PageBar(leading = { BarBack(back) }, title = {
                 Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
                     Text(
-                        r.title, style = MaterialTheme.typography.titleMediumEmphasized,
+                        r.title, style = BarTitleStyle,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .onGloballyPositioned { c ->
@@ -352,7 +353,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
         // The big title itself on its way up: drawn where the page has it, then shrinking and sliding into the bar. Lines
         // after the first fold away as it goes, and the bar's own (ellipsized) title takes over at the end.
         val pageStyle = MaterialTheme.typography.headlineMediumEmphasized
-        val barStyle = MaterialTheme.typography.titleMediumEmphasized
+        val barStyle = BarTitleStyle
         val shrink = barStyle.fontSize.value / pageStyle.fontSize.value
         val titleColor = MaterialTheme.colorScheme.onSurface
         BasicText(

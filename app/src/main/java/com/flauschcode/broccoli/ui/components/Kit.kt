@@ -204,10 +204,10 @@ fun PageBar(
 ) {
     Row(
         modifier.fillMaxWidth().background(barColor).statusBarsPadding()
-            .padding(start = if (leading == null) 18.dp else 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp).height(48.dp),
+            .padding(start = if (leading == null) 20.dp else 12.dp, end = 12.dp, top = 8.dp).height(64.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (leading != null) { leading(); Spacer(Modifier.size(4.dp)) }
+        if (leading != null) { leading(); Spacer(Modifier.size(12.dp)) }
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = title)
         actions()
     }
@@ -215,15 +215,28 @@ fun PageBar(
 
 @Composable
 fun BarBack(onClick: () -> Unit) {
-    IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
-        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
-    }
+    // The same round tonal chip as in Budget (and PCRM's circle): 44 dp, on the raised surface colour.
+    BarChip(onClick) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
 }
+
+/** A round tonal button for the leading side of a bar: back, or close. */
+@Composable
+fun BarChip(onClick: () -> Unit, content: @Composable () -> Unit) {
+    androidx.compose.material3.FilledTonalIconButton(
+        onClick = onClick, shapes = IconButtonDefaults.shapes(),
+        colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest),
+        modifier = Modifier.size(44.dp),
+    ) { content() }
+}
+
+/** How a page title looks in the bar, the same in every app. */
+val BarTitleStyle: androidx.compose.ui.text.TextStyle
+    @Composable get() = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
 
 /** A page title in the bar. */
 @Composable
 fun BarTitle(text: String) {
-    Text(text, style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(text, style = BarTitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 /**

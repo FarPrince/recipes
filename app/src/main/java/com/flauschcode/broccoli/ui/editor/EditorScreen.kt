@@ -127,7 +127,7 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
     PageFrame(
         top = {
             PageBar(
-                leading = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = ::tryClose) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } },
+                leading = { com.flauschcode.broccoli.ui.components.BarChip(::tryClose) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } },
                 title = { BarTitle(stringResource(if (route.id != 0L) R.string.edit_recipe else R.string.new_recipe)) },
             )
         },

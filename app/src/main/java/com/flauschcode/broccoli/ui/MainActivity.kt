@@ -45,6 +45,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -181,13 +182,15 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
     val margin by animateDpAsState(if (framed) 4.dp else 0.dp, motion0.defaultSpatialSpec(), label = "margin")
     val corner by animateDpAsState(if (framed) Corner.xl else 0.dp, motion0.defaultSpatialSpec(), label = "corner")
     val panelShape = RoundedCornerShape(corner)
+    // As PCRM changes a heading's name: the old one fades out and the new one fades in, in place, while the bar
+    // itself grows or shrinks to the new size. Nothing moves or scales, so nothing seems to come out of the page.
+    val fade = motion0.fastEffectsSpec<Float>()
     val barSpec: AnimatedContentTransitionScope<PageChrome?>.() -> ContentTransform = {
-        (fadeIn(tween(260, delayMillis = 90, easing = BarDecelerate)) + scaleIn(tween(260, delayMillis = 90, easing = BarDecelerate), initialScale = 0.96f)) togetherWith
-            (fadeOut(tween(130, easing = BarAccelerate)) + scaleOut(tween(130, easing = BarAccelerate), targetScale = 0.98f))
+        fadeIn(fade) togetherWith fadeOut(fade) using SizeTransform(clip = true) { _, _ -> motion0.defaultSpatialSpec() }
     }
     Box(Modifier.fillMaxSize().background(barColor).onGloballyPositioned { rootCoords.value = it }) {
         Column(Modifier.fillMaxSize().then(if (framed) Modifier.navigationBarsPadding().imePadding() else Modifier)) {
-            AnimatedContent(shown, transitionSpec = barSpec, label = "top bar", modifier = Modifier.fillMaxWidth()) { c ->
+            AnimatedContent(shown, transitionSpec = barSpec, label = "top bar", modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopStart) { c ->
                 Box(Modifier.fillMaxWidth()) { c?.top?.invoke() }
             }
             Box(
@@ -269,7 +272,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
             }
-            AnimatedContent(shown, transitionSpec = barSpec, label = "bottom bar", modifier = Modifier.fillMaxWidth()) { c ->
+            AnimatedContent(shown, transitionSpec = barSpec, label = "bottom bar", modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.BottomStart) { c ->
                 Box(Modifier.fillMaxWidth()) { c?.bottom?.invoke() }
             }
         }
