@@ -35,6 +35,8 @@ class PageChrome {
 @Stable
 class ChromeHost {
     val pages = mutableStateMapOf<String, PageChrome>()
+    /** The page being swiped away by a back gesture, so the bars can already show the page it goes back to. */
+    var leavingId by mutableStateOf<String?>(null)
 }
 
 val LocalChromeHost = staticCompositionLocalOf<ChromeHost?> { null }

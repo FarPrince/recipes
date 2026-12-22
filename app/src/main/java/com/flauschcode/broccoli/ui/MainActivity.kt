@@ -62,6 +62,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -90,6 +92,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -173,7 +177,9 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
     ) {
     // The frame: the bars at the top and bottom stay while pages come and go; only the page between them (in its
     // rounded panel) moves, and the bars change to the new page's size and buttons.
-    val target = entry?.id?.let { chrome.pages[it] }
+    // While a back swipe is under way the bars already change to the page it goes back to, and change back if it is cancelled.
+    val goingTo = if (chrome.leavingId != null && chrome.leavingId == entry?.id) nav.previousBackStackEntry?.id else null
+    val target = (goingTo?.let { chrome.pages[it] }) ?: entry?.id?.let { chrome.pages[it] }
     val shownState = remember { mutableStateOf<PageChrome?>(null) }
     if (target != null && shownState.value !== target) shownState.value = target
     val shown = shownState.value
@@ -224,7 +230,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
             predictivePopEnterTransition = { settle },
             predictivePopExitTransition = { goBack() },
         ) {
-            page<RecipesRoute> {
+            page<RecipesRoute>({ nav.currentBackStackEntry?.id }) {
                 RecipesScreen(
                     vm = recipes,
                     open = { nav.navigate(DetailsRoute(it)) },
@@ -235,10 +241,10 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                     editCategories = { nav.navigate(CategoriesRoute) },
                 )
             }
-            page<CategoriesRoute> {
+            page<CategoriesRoute>({ nav.currentBackStackEntry?.id }) {
                 CategoriesScreen(open = { category -> recipes.setCategory(category); nav.popBackStack(RecipesRoute, inclusive = false) }, back = { nav.popBackStack() })
             }
-            page<DetailsRoute> { back ->
+            page<DetailsRoute>({ nav.currentBackStackEntry?.id }) { back ->
                 val id = back.toRoute<DetailsRoute>().id
                 RecipeDetailsScreen(
                     id = id,
@@ -250,7 +256,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                     category = { c -> recipes.showCategory(c); nav.popBackStack(RecipesRoute, inclusive = false) },
                 )
             }
-            page<EditorRoute> { back ->
+            page<EditorRoute>({ nav.currentBackStackEntry?.id }) { back ->
                 val route = back.toRoute<EditorRoute>()
                 EditorScreen(
                     route = route,
@@ -261,14 +267,14 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                     },
                 )
             }
-            page<CookingRoute> { back -> CookingScreen(back.toRoute<CookingRoute>().id, close = { nav.popBackStack() }) }
-            page<SettingsRoute> {
+            page<CookingRoute>({ nav.currentBackStackEntry?.id }) { back -> CookingScreen(back.toRoute<CookingRoute>().id, close = { nav.popBackStack() }) }
+            page<SettingsRoute>({ nav.currentBackStackEntry?.id }) {
                 SettingsScreen(
                     back = { nav.popBackStack() },
                     backup = { nav.navigate(BackupRoute) },
                 )
             }
-            page<BackupRoute> { BackupScreen(back = { nav.popBackStack() }) }
+            page<BackupRoute>({ nav.currentBackStackEntry?.id }) { BackupScreen(back = { nav.popBackStack() }) }
         }
                     }
                     }
@@ -288,11 +294,22 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
 
 /** A destination that hands its transition scope down, for the shared recipe photo. */
 private inline fun <reified T : Any> NavGraphBuilder.page(
+    crossinline topId: () -> String?,
     noinline origin: (T) -> Any? = { null },
     noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit) =
     composable<T> { entry ->
         // On its way out a page rounds its corners; going back, it shrinks into the card or button it came from.
         val key = remember(entry) { origin(entry.toRoute<T>()) }
+        // Tell the frame when this page is the one a back swipe is moving away (its transition is heading out while it is still on top).
+        val host = LocalChromeHost.current
+        val heading = this@composable.transition.targetState == androidx.compose.animation.EnterExitState.PostExit
+        val onTop = topId() == entry.id
+        SideEffect {
+            if (host != null) {
+                if (heading && onTop) host.leavingId = entry.id else if (host.leavingId == entry.id) host.leavingId = null
+            }
+        }
+        DisposableEffect(entry.id) { onDispose { if (host != null && host.leavingId == entry.id) host.leavingId = null } }
         ReturningPage(entry.id, key, this@composable) {
             CompositionLocalProvider(LocalNavAnimatedScope provides this@composable, LocalEntryId provides entry.id) {
                 // Each page is opaque, so while one shrinks away going back, the page under it does not show through.
