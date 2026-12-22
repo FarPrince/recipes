@@ -38,6 +38,12 @@ import com.flauschcode.broccoli.R
 import com.flauschcode.broccoli.category.Category
 import com.flauschcode.broccoli.di.ApplicationComponent
 import com.flauschcode.broccoli.ui.components.EmptyState
+import com.flauschcode.broccoli.ui.components.PageBar
+import com.flauschcode.broccoli.ui.components.BarBack
+import com.flauschcode.broccoli.ui.components.BarTitle
+import com.flauschcode.broccoli.ui.components.BottomEdge
+import com.flauschcode.broccoli.ui.components.PagePanel
+import com.flauschcode.broccoli.ui.components.barColor
 import com.flauschcode.broccoli.ui.components.SegItem
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -63,12 +69,9 @@ fun CategoriesScreen(open: (Category) -> Unit, back: () -> Unit) {
     val undoLabel = stringResource(R.string.undo)
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.categories)) },
-                navigationIcon = { IconButton(onClick = back, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-            )
-        },
+        containerColor = barColor,
+        topBar = { PageBar(leading = { BarBack(back) }, title = { BarTitle(stringResource(R.string.categories)) }) },
+        bottomBar = { BottomEdge() },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { editing = Category("") },
@@ -79,10 +82,11 @@ fun CategoriesScreen(open: (Category) -> Unit, back: () -> Unit) {
     ) { padding ->
         val list = categories ?: return@Scaffold
         if (list.isEmpty()) {
-            EmptyState(Icons.Outlined.Category, stringResource(R.string.no_categories_message), stringResource(R.string.add_first_category), Modifier.padding(padding))
+            PagePanel(padding) { EmptyState(Icons.Outlined.Category, stringResource(R.string.no_categories_message), stringResource(R.string.add_first_category)) }
             return@Scaffold
         }
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = 112.dp), modifier = Modifier.fillMaxSize()) {
+        PagePanel(padding) {
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp), modifier = Modifier.fillMaxSize()) {
             itemsIndexed(list, key = { _, c -> c.categoryId }) { i, c ->
                 SegItem(
                     i, list.size, c.name,
@@ -92,6 +96,7 @@ fun CategoriesScreen(open: (Category) -> Unit, back: () -> Unit) {
                     modifier = Modifier.animateItem(),
                 )
             }
+        }
         }
     }
 

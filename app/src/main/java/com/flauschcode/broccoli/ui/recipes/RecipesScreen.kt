@@ -121,6 +121,8 @@ import com.flauschcode.broccoli.recipe.images.RecipeImageService
 import com.flauschcode.broccoli.ui.components.EmptyState
 import com.flauschcode.broccoli.ui.components.SearchPill
 import com.flauschcode.broccoli.ui.components.TopLevelBar
+import com.flauschcode.broccoli.ui.components.PagePanel
+import com.flauschcode.broccoli.ui.components.barColor
 import com.flauschcode.broccoli.ui.theme.CardShape
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -145,6 +147,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
     val dealtAt = remember(recipes) { vm.dealFor(Triple(filter, sort, recipes != null)) }
 
     Scaffold(
+        containerColor = barColor,
         topBar = {
             TopLevelBar(
                 onSettings = settings,
@@ -171,10 +174,10 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
             }
         },
         bottomBar = {
-            // The bar docked at the bottom, rounded on its top corners (the top bar, inverted); it rides up with the keyboard.
+            // The flat bar docked at the bottom, like the top bar; it rides up with the keyboard.
             Box(Modifier.windowInsetsPadding(WindowInsets.ime).bottomBarOf(BottomBarPage.RECIPES)) {
                 Surface(
-                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp), color = MaterialTheme.colorScheme.surfaceContainer,
+                    shape = androidx.compose.ui.graphics.RectangleShape, color = barColor,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     // A chip already sits below the top of its larger touch target, so that part of the inset comes free.
@@ -199,10 +202,11 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
             }
         },
     ) { padding ->
+        PagePanel(padding) {
         LazyVerticalStaggeredGrid(
             state = grid,
             columns = StaggeredGridCells.Adaptive(168.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalItemSpacing = 12.dp,
             modifier = Modifier.fillMaxSize(),
@@ -244,6 +248,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                     }
                 }
             }
+        }
         }
     }
 

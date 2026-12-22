@@ -26,7 +26,12 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PrivacyTip
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import com.flauschcode.broccoli.ui.components.MovingTitleBar
+import com.flauschcode.broccoli.ui.components.PageBar
+import com.flauschcode.broccoli.ui.components.BarBack
+import com.flauschcode.broccoli.ui.components.BarTitle
+import com.flauschcode.broccoli.ui.components.BottomEdge
+import com.flauschcode.broccoli.ui.components.PagePanel
+import com.flauschcode.broccoli.ui.components.barColor
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -54,14 +59,14 @@ import com.flauschcode.broccoli.ui.theme.ThemePrefs
 
 @Composable
 private fun SettingsScaffold(title: String, back: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            MovingTitleBar(title, scroll, back = back)
-        },
+        containerColor = barColor,
+        topBar = { PageBar(leading = { BarBack(back) }, title = { BarTitle(title) }) },
+        bottomBar = { BottomEdge() },
     ) { padding ->
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp), modifier = Modifier.fillMaxSize(), content = content)
+        PagePanel(padding) {
+            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp), modifier = Modifier.fillMaxSize(), content = content)
+        }
     }
 }
 

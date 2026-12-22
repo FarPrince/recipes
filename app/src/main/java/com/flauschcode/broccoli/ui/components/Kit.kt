@@ -9,13 +9,16 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ButtonDefaults
@@ -159,9 +162,62 @@ fun InfoRow(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** The colour of the flat bars at the top and bottom, and of the backdrop around the page's rounded panel. */
+val barColor: Color @Composable get() = MaterialTheme.colorScheme.surfaceContainer
+
+/** The page itself: a rounded panel between the two flat bars, with the bar colour showing around its corners. */
+@Composable
+fun PagePanel(padding: androidx.compose.foundation.layout.PaddingValues, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
+    Box(
+        modifier.fillMaxSize().padding(padding).clip(androidx.compose.foundation.shape.RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface),
+        content = content,
+    )
+}
+
+/** A thin flat strip under the page, for pages without a bottom bar, so the panel's bottom corners have a backdrop. */
+@Composable
+fun BottomEdge() {
+    Spacer(Modifier.fillMaxWidth().background(barColor).navigationBarsPadding().height(8.dp))
+}
+
 /**
- * The bar at the top of every top-level page: one rounded frame (rounded at the bottom) with the page's title on
- * the left and all of its buttons grouped on the right, the settings button last and always in the same place.
+ * The flat bar at the top of a page: the title on the left and all of the page's buttons grouped on the right.
+ * [leading] is a back or close button, when the page has one.
+ */
+@Composable
+fun PageBar(
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+    title: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    Row(
+        modifier.fillMaxWidth().background(barColor).statusBarsPadding()
+            .padding(start = if (leading == null) 18.dp else 8.dp, end = 8.dp, top = 8.dp, bottom = 8.dp).height(48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) { leading(); Spacer(Modifier.size(4.dp)) }
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = title)
+        actions()
+    }
+}
+
+@Composable
+fun BarBack(onClick: () -> Unit) {
+    IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back))
+    }
+}
+
+/** A page title in the bar. */
+@Composable
+fun BarTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.headlineMediumEmphasized, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/**
+ * The bar at the top of every top-level page: a flat bar with the page's title on the left and all of its
+ * buttons grouped on the right, the settings button last and always in the same place.
  */
 @Composable
 fun TopLevelBar(
@@ -169,22 +225,12 @@ fun TopLevelBar(
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
-    androidx.compose.material3.Surface(
-        modifier.fillMaxWidth(),
-        shape = androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Row(
-            Modifier.statusBarsPadding().padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp).height(48.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = content)
-            actions()
-            IconButton(onClick = onSettings, shapes = IconButtonDefaults.shapes(), modifier = Modifier.returnOrigin(Origins.SETTINGS)) {
-                Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
-            }
+    PageBar(modifier, title = content, actions = {
+        actions()
+        IconButton(onClick = onSettings, shapes = IconButtonDefaults.shapes(), modifier = Modifier.returnOrigin(Origins.SETTINGS)) {
+            Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
         }
-    }
+    })
 }
 
 /**

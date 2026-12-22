@@ -32,7 +32,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import com.flauschcode.broccoli.ui.components.MovingTitleBar
+import com.flauschcode.broccoli.ui.components.PageBar
+import com.flauschcode.broccoli.ui.components.BarBack
+import com.flauschcode.broccoli.ui.components.BarTitle
+import com.flauschcode.broccoli.ui.components.BottomEdge
+import com.flauschcode.broccoli.ui.components.PagePanel
+import com.flauschcode.broccoli.ui.components.barColor
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -125,7 +130,6 @@ fun BackupScreen(back: () -> Unit) {
     val lastAt by rememberPreference(BackupPreferences.LAST_AT) { vm.prefs.lastBackupAt }
     val lastError by rememberPreference(BackupPreferences.LAST_ERROR) { vm.prefs.lastError }
     var confirmRestore by remember { mutableStateOf<Pair<Uri, Boolean>?>(null) }
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -139,12 +143,12 @@ fun BackupScreen(back: () -> Unit) {
     val restoreFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let { confirmRestore = it to true } }
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            MovingTitleBar(stringResource(R.string.backup_and_restore), scroll, back = back)
-        },
+        containerColor = barColor,
+        topBar = { PageBar(leading = { BarBack(back) }, title = { BarTitle(stringResource(R.string.backup_and_restore)) }) },
+        bottomBar = { BottomEdge() },
     ) { padding ->
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = 32.dp), modifier = Modifier.fillMaxSize()) {
+        PagePanel(padding) {
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp), modifier = Modifier.fillMaxSize()) {
             // Restoring and exporting show their progress here, without blocking the page.
             if (vm.busy) item { LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
             item {
@@ -202,6 +206,7 @@ fun BackupScreen(back: () -> Unit) {
             item {
                 Text(stringResource(R.string.backup_format_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp, 16.dp))
             }
+        }
         }
     }
 
