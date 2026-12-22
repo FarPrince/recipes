@@ -96,7 +96,7 @@ fun Modifier.returnOrigin(key: Any): Modifier {
 }
 
 /** How long a page takes to go back. The NavHost's pop exit fades the page out over the end of it. */
-const val RETURN_MILLIS = 450
+const val RETURN_MILLIS = 400
 
 /**
  * A page that rounds its corners on its way out and, going back (by button, or following a predictive back gesture),

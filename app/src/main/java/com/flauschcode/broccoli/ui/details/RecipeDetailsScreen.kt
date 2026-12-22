@@ -13,7 +13,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.material3.IconButtonShapes
 import com.flauschcode.broccoli.ui.components.PageBar
 import com.flauschcode.broccoli.ui.components.BarBack
-import com.flauschcode.broccoli.ui.components.PagePanel
+import com.flauschcode.broccoli.ui.components.PageFrame
 import com.flauschcode.broccoli.ui.components.barColor
 import com.flauschcode.broccoli.ui.components.TitlePill
 import com.flauschcode.broccoli.ui.components.TitleBarColors
@@ -208,7 +208,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
     // Where the title lands in the top bar, in the screen's box, and the height of that line; and where the page starts.
     var landing by remember { mutableStateOf(Offset.Zero) }
     var landingHeight by remember { mutableIntStateOf(0) }
-    var screenBox by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val screenBox = com.flauschcode.broccoli.ui.components.LocalRootCoords.current?.value
     var listPos by remember { mutableStateOf(Offset.Zero) }
     // The big title's top on screen, while its item is laid out.
     fun pageTitleY(): Float? = list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == 1 }?.let { listPos.y + it.offset + with(density) { 20.dp.toPx() } }
@@ -249,11 +249,8 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
 
     val slot = 48.dp
     val hasToc = headings.size >= 2
-    Box(Modifier.fillMaxSize().onGloballyPositioned { screenBox = it }) {
-    Scaffold(
-        contentWindowInsets = WindowInsets(0),
-        containerColor = barColor,
-        topBar = {
+    PageFrame(
+        top = {
             // The recipe's title and the section you are in; the page's own big title is not repeated until it scrolls away.
             PageBar(leading = { BarBack(back) }, title = {
                 Column(Modifier.animateContentSize(MaterialTheme.motionScheme.defaultSpatialSpec())) {
@@ -285,10 +282,10 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                 }
             })
         },
-        bottomBar = {
+        bottom = {
             // The recipe's existing buttons, docked: more, edit, favourite and contents on the left, Cook on the right.
             Row(
-                Modifier.fillMaxWidth().background(barColor).navigationBarsPadding().padding(horizontal = 8.dp, vertical = 8.dp),
+                Modifier.fillMaxWidth().background(barColor).padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
             val moreButton: @Composable () -> Unit = {
@@ -351,8 +348,43 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                 }
             }
         },
-    ) { padding ->
-        PagePanel(padding) {
+        overlay = {
+        // The big title itself on its way up: drawn where the page has it, then shrinking and sliding into the bar. Lines
+        // after the first fold away as it goes, and the bar's own (ellipsized) title takes over at the end.
+        val pageStyle = MaterialTheme.typography.headlineMediumEmphasized
+        val barStyle = MaterialTheme.typography.titleMediumEmphasized
+        val shrink = barStyle.fontSize.value / pageStyle.fontSize.value
+        val titleColor = MaterialTheme.colorScheme.onSurface
+        BasicText(
+            r.title, style = pageStyle,
+            color = { titleColor },
+            modifier = Modifier
+                // Laid out at exactly the page title's width, so it wraps the same way.
+                .layout { m, c ->
+                    val w = pageTitle?.layoutInput?.constraints?.maxWidth ?: (c.maxWidth - 40.dp.roundToPx())
+                    val placeable = m.measure(Constraints(minWidth = 0, maxWidth = w))
+                    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+                }
+                .graphicsLayer {
+                    val t = titleRise
+                    val p = settle(t)
+                    alpha = if (t <= 0f) 0f else 1f - handOver(t)
+                    val s = lerp(1f, shrink, p)
+                    scaleX = s; scaleY = s
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    val firstLine = pageTitle?.let { it.getLineBottom(0) - it.getLineTop(0) } ?: size.height
+                    val landY = landing.y + (landingHeight - firstLine * shrink) / 2f
+                    translationX = lerp(listPos.x + 20.dp.toPx(), landing.x, p)
+                    translationY = lerp(pageTitleY() ?: landY, landY, p)
+                }
+                .drawWithContent {
+                    val firstLine = pageTitle?.getLineBottom(0) ?: size.height
+                    clipRect(bottom = lerp(size.height, firstLine, settle(titleRise))) { this@drawWithContent.drawContent() }
+                },
+        )
+        },
+    ) {
+        Box(Modifier.fillMaxSize()) {
             LazyColumn(state = list, contentPadding = PaddingValues(bottom = 24.dp), modifier = Modifier.fillMaxSize().onGloballyPositioned { c -> screenBox?.takeIf { it.isAttached }?.let { listPos = it.localPositionOf(c, Offset.Zero) } }) {
                 itemsIndexed(blocks, key = { i, b -> b.key ?: "b$i" }) { _, block ->
                     when (block) {
@@ -379,40 +411,6 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                 }
             }
         }
-    }
-    // The big title itself on its way up: drawn where the page has it, then shrinking and sliding into the bar. Lines
-    // after the first fold away as it goes, and the bar's own (ellipsized) title takes over at the end.
-    val pageStyle = MaterialTheme.typography.headlineMediumEmphasized
-    val barStyle = MaterialTheme.typography.titleMediumEmphasized
-    val shrink = barStyle.fontSize.value / pageStyle.fontSize.value
-    val titleColor = MaterialTheme.colorScheme.onSurface
-    BasicText(
-        r.title, style = pageStyle,
-        color = { titleColor },
-        modifier = Modifier
-            // Laid out at exactly the page title's width, so it wraps the same way.
-            .layout { m, c ->
-                val w = pageTitle?.layoutInput?.constraints?.maxWidth ?: (c.maxWidth - 40.dp.roundToPx())
-                val placeable = m.measure(Constraints(minWidth = 0, maxWidth = w))
-                layout(placeable.width, placeable.height) { placeable.place(0, 0) }
-            }
-            .graphicsLayer {
-                val t = titleRise
-                val p = settle(t)
-                alpha = if (t <= 0f) 0f else 1f - handOver(t)
-                val s = lerp(1f, shrink, p)
-                scaleX = s; scaleY = s
-                transformOrigin = TransformOrigin(0f, 0f)
-                val firstLine = pageTitle?.let { it.getLineBottom(0) - it.getLineTop(0) } ?: size.height
-                val landY = landing.y + (landingHeight - firstLine * shrink) / 2f
-                translationX = lerp(listPos.x + 20.dp.toPx(), landing.x, p)
-                translationY = lerp(pageTitleY() ?: landY, landY, p)
-            }
-            .drawWithContent {
-                val firstLine = pageTitle?.getLineBottom(0) ?: size.height
-                clipRect(bottom = lerp(size.height, firstLine, settle(titleRise))) { this@drawWithContent.drawContent() }
-            },
-    )
     }
 
     if (outline) OutlineSheet(

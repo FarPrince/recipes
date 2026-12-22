@@ -86,7 +86,7 @@ import com.flauschcode.broccoli.ui.components.BottomBarPage
 import com.flauschcode.broccoli.ui.components.bottomBarOf
 import com.flauschcode.broccoli.ui.components.PageBar
 import com.flauschcode.broccoli.ui.components.BarTitle
-import com.flauschcode.broccoli.ui.components.PagePanel
+import com.flauschcode.broccoli.ui.components.PageFrame
 import com.flauschcode.broccoli.ui.components.barColor
 import com.flauschcode.broccoli.ui.EditorRoute
 import com.flauschcode.broccoli.ui.components.SectionTitle
@@ -124,18 +124,17 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
     // Only catch back when there are changes to lose, so a clean editor keeps the predictive back animation.
     BackHandler(enabled = vm.dirty) { tryClose() }
 
-    Scaffold(
-        containerColor = barColor,
-        topBar = {
+    PageFrame(
+        top = {
             PageBar(
                 leading = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = ::tryClose) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } },
                 title = { BarTitle(stringResource(if (route.id != 0L) R.string.edit_recipe else R.string.new_recipe)) },
             )
         },
-        bottomBar = {
+        bottom = {
             // Save stays in reach, pinned just above the keyboard.
             Surface(color = barColor) {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().bottomBarOf(BottomBarPage.EDITOR).padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Row(Modifier.fillMaxWidth().bottomBarOf(BottomBarPage.EDITOR).padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Button(
                         enabled = !vm.loading,
                         shapes = ButtonDefaults.shapes(),
@@ -151,8 +150,8 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
                 }
             }
         },
-    ) { padding ->
-        PagePanel(padding) {
+    ) {
+        Box(Modifier.fillMaxSize()) {
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 24.dp),
             ) {

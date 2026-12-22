@@ -121,7 +121,7 @@ import com.flauschcode.broccoli.recipe.images.RecipeImageService
 import com.flauschcode.broccoli.ui.components.EmptyState
 import com.flauschcode.broccoli.ui.components.SearchPill
 import com.flauschcode.broccoli.ui.components.TopLevelBar
-import com.flauschcode.broccoli.ui.components.PagePanel
+import com.flauschcode.broccoli.ui.components.PageFrame
 import com.flauschcode.broccoli.ui.components.barColor
 import com.flauschcode.broccoli.ui.theme.CardShape
 
@@ -146,9 +146,8 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
     // When a filter, the search or the order changes, the cards deal in again, one after another.
     val dealtAt = remember(recipes) { vm.dealFor(Triple(filter, sort, recipes != null)) }
 
-    Scaffold(
-        containerColor = barColor,
-        topBar = {
+    PageFrame(
+        top = {
             TopLevelBar(
                 onSettings = settings,
                 actions = {
@@ -173,16 +172,16 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                 Text(stringResource(R.string.recipes), style = MaterialTheme.typography.headlineMediumEmphasized)
             }
         },
-        bottomBar = {
+        bottom = {
             // The flat bar docked at the bottom, like the top bar; it rides up with the keyboard.
-            Box(Modifier.windowInsetsPadding(WindowInsets.ime).bottomBarOf(BottomBarPage.RECIPES)) {
+            Box(Modifier.bottomBarOf(BottomBarPage.RECIPES)) {
                 Surface(
                     shape = androidx.compose.ui.graphics.RectangleShape, color = barColor,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     // A chip already sits below the top of its larger touch target, so that part of the inset comes free.
                     val chipTouchInset = ((LocalMinimumInteractiveComponentSize.current.takeOrElse { 0.dp } - FilterChipDefaults.Height) / 2).coerceAtLeast(0.dp)
-                    Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars.exclude(WindowInsets.ime)).padding(top = BarInset - chipTouchInset)) {
+                    Column(Modifier.padding(top = BarInset - chipTouchInset)) {
                         FilterRow(vm, filter, categories, editCategories)
                         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = BarInset), verticalAlignment = Alignment.CenterVertically) {
                             SlideButton(
@@ -201,8 +200,8 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                 }
             }
         },
-    ) { padding ->
-        PagePanel(padding) {
+    ) {
+        Box(Modifier.fillMaxSize()) {
         LazyVerticalStaggeredGrid(
             state = grid,
             columns = StaggeredGridCells.Adaptive(168.dp),

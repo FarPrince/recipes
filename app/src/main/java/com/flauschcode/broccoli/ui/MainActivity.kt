@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -44,6 +43,35 @@ import androidx.compose.runtime.rememberCoroutineScope
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import com.flauschcode.broccoli.ui.components.ChromeHost
+import com.flauschcode.broccoli.ui.components.PageChrome
+import com.flauschcode.broccoli.ui.components.LocalChromeHost
+import com.flauschcode.broccoli.ui.components.LocalEntryId
+import com.flauschcode.broccoli.ui.components.LocalRootCoords
+import com.flauschcode.broccoli.ui.components.barColor
+import com.flauschcode.broccoli.ui.components.RETURN_MILLIS
+import com.flauschcode.broccoli.ui.theme.Corner
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
@@ -114,6 +142,9 @@ class MainActivity : ComponentActivity() {
     private fun firstUrl(text: String): String? = Regex("""https?://\S+""").find(text)?.value ?: text.trim().takeIf { it.isNotEmpty() }
 }
 
+private val BarDecelerate = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+private val BarAccelerate = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
@@ -133,26 +164,53 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
     val popups = remember { PopupHost() }
     val bottomBars = remember { BottomBars() }
     val returns = remember { Returns() }
-    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalMessages provides messages, LocalPopupHost provides popups, LocalBottomBars provides bottomBars, LocalReturns provides returns) {
-    Box(Modifier.fillMaxSize()) {
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
-        SharedTransitionLayout {
-        CompositionLocalProvider(LocalSharedTransition provides this) {
+    val chrome = remember { ChromeHost() }
+    val rootCoords = remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    CompositionLocalProvider(
+        LocalSnackbar provides snackbar, LocalMessages provides messages, LocalPopupHost provides popups, LocalBottomBars provides bottomBars,
+        LocalReturns provides returns, LocalChromeHost provides chrome, LocalRootCoords provides rootCoords,
+    ) {
+    // The frame: the bars at the top and bottom stay while pages come and go; only the page between them (in its
+    // rounded panel) moves, and the bars change to the new page's size and buttons.
+    val target = entry?.id?.let { chrome.pages[it] }
+    val shownState = remember { mutableStateOf<PageChrome?>(null) }
+    if (target != null && shownState.value !== target) shownState.value = target
+    val shown = shownState.value
+    val framed = shown?.framed ?: true
+    val motion0 = MaterialTheme.motionScheme
+    val margin by animateDpAsState(if (framed) 4.dp else 0.dp, motion0.defaultSpatialSpec(), label = "margin")
+    val corner by animateDpAsState(if (framed) Corner.xl else 0.dp, motion0.defaultSpatialSpec(), label = "corner")
+    val panelShape = RoundedCornerShape(corner)
+    val barSpec: AnimatedContentTransitionScope<PageChrome?>.() -> ContentTransform = {
+        (fadeIn(tween(260, delayMillis = 90, easing = BarDecelerate)) + scaleIn(tween(260, delayMillis = 90, easing = BarDecelerate), initialScale = 0.96f)) togetherWith
+            (fadeOut(tween(130, easing = BarAccelerate)) + scaleOut(tween(130, easing = BarAccelerate), targetScale = 0.98f))
+    }
+    Box(Modifier.fillMaxSize().background(barColor).onGloballyPositioned { rootCoords.value = it }) {
+        Column(Modifier.fillMaxSize().then(if (framed) Modifier.navigationBarsPadding().imePadding() else Modifier)) {
+            AnimatedContent(shown, transitionSpec = barSpec, label = "top bar", modifier = Modifier.fillMaxWidth()) { c ->
+                Box(Modifier.fillMaxWidth()) { c?.top?.invoke() }
+            }
+            Box(
+                Modifier.weight(1f).fillMaxWidth().padding(horizontal = margin).padding(bottom = margin)
+                    .clip(panelShape).background(MaterialTheme.colorScheme.surface)
+                    .then(if (framed) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, panelShape) else Modifier),
+            ) {
+                Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+                    SharedTransitionLayout {
+                    CompositionLocalProvider(LocalSharedTransition provides this) {
         // The theme's springs, like every other animation in the app.
         val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
         val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-        val settle = scaleIn(spatial, initialScale = 0.96f)
-        val land = fadeOut(tween(150, delayMillis = RETURN_MILLIS - 150))
+        // Going back, as in the other apps: the page underneath is there at once and settles in from 104%, while the
+        // page on top shrinks to 90% (following a back swipe), and fades only at the end.
+        val settle = fadeIn(tween(RETURN_MILLIS / 4)) + scaleIn(tween(RETURN_MILLIS), initialScale = 1.04f)
+        val land = fadeOut(tween(RETURN_MILLIS / 4, delayMillis = RETURN_MILLIS * 3 / 4))
         val goBack: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = { returns.goingBack(initialState.id); land }
-        NavHost(
+                    NavHost(
             nav, startDestination = RecipesRoute,
             // A new page fades in from 94% while the old one grows to 104%; going back reverses it.
             enterTransition = { fadeIn(effects) + scaleIn(spatial, initialScale = 0.94f) },
             exitTransition = { returns.coveredOver(initialState.id); fadeOut(effects) + scaleOut(spatial, targetScale = 1.04f) },
-            // Going back, the page underneath is already there in full (no fade), settling from 96%, while the
-            // page on top shrinks itself into the card or button it came from (ReturningPage), following the finger,
-            // and fades only as it lands. That late fade stays a delayed tween: a spring cannot wait, and predictive
-            // back needs the page solid until then.
             popEnterTransition = { settle },
             popExitTransition = goBack,
             // A back swipe has its own pair, which NavHost uses instead of the two above and which by default only
@@ -174,7 +232,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
             page<CategoriesRoute> {
                 CategoriesScreen(open = { category -> recipes.setCategory(category); nav.popBackStack(RecipesRoute, inclusive = false) }, back = { nav.popBackStack() })
             }
-            page<DetailsRoute>(origin = { Origins.recipe(it.id) }) { back ->
+            page<DetailsRoute> { back ->
                 val id = back.toRoute<DetailsRoute>().id
                 RecipeDetailsScreen(
                     id = id,
@@ -186,7 +244,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                     category = { c -> recipes.showCategory(c); nav.popBackStack(RecipesRoute, inclusive = false) },
                 )
             }
-            page<EditorRoute>(origin = { if (it == EditorRoute()) Origins.NEW_RECIPE else null }) { back ->
+            page<EditorRoute> { back ->
                 val route = back.toRoute<EditorRoute>()
                 EditorScreen(
                     route = route,
@@ -197,27 +255,26 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                     },
                 )
             }
-            page<CookingRoute>(origin = { Origins.cook(it.id) }) { back -> CookingScreen(back.toRoute<CookingRoute>().id, close = { nav.popBackStack() }) }
-            page<SettingsRoute>(origin = { Origins.SETTINGS }) {
+            page<CookingRoute> { back -> CookingScreen(back.toRoute<CookingRoute>().id, close = { nav.popBackStack() }) }
+            page<SettingsRoute> {
                 SettingsScreen(
                     back = { nav.popBackStack() },
                     backup = { nav.navigate(BackupRoute) },
                 )
             }
-            page<BackupRoute>(origin = { Origins.BACKUP }) { BackupScreen(back = { nav.popBackStack() }) }
+            page<BackupRoute> { BackupScreen(back = { nav.popBackStack() }) }
         }
+                    }
+                    }
+                }
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+            }
+            AnimatedContent(shown, transitionSpec = barSpec, label = "bottom bar", modifier = Modifier.fillMaxWidth()) { c ->
+                Box(Modifier.fillMaxWidth()) { c?.bottom?.invoke() }
+            }
         }
-        }
-    }
-    // Snackbars sit just above whatever the page has pinned to the bottom: Recipes' search bar, the editor's Save.
-    val pinned = when {
-        destination?.hasRoute(RecipesRoute::class) == true -> bottomBars[BottomBarPage.RECIPES]
-        destination?.hasRoute(EditorRoute::class) == true -> bottomBars[BottomBarPage.EDITOR]
-        else -> null
-    }
-    val bottom = pinned ?: 16.dp
-    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().imePadding().padding(bottom = bottom))
-    PopupLayer(popups)
+        shown?.overlay?.invoke()
+        PopupLayer(popups)
     }
     }
 }
@@ -230,7 +287,7 @@ private inline fun <reified T : Any> NavGraphBuilder.page(
         // On its way out a page rounds its corners; going back, it shrinks into the card or button it came from.
         val key = remember(entry) { origin(entry.toRoute<T>()) }
         ReturningPage(entry.id, key, this@composable) {
-            CompositionLocalProvider(LocalNavAnimatedScope provides this@composable) { content(entry) }
+            CompositionLocalProvider(LocalNavAnimatedScope provides this@composable, LocalEntryId provides entry.id) { content(entry) }
         }
     }
 

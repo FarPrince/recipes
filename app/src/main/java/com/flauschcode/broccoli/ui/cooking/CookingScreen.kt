@@ -102,8 +102,14 @@ private sealed interface CookPage {
     data class Step(val number: Int, val text: String, val section: String?) : CookPage
 }
 
+/** Cooking mode keeps the whole window: it is not in the frame with the bars. */
 @Composable
 fun CookingScreen(id: Long, close: () -> Unit) {
+    com.flauschcode.broccoli.ui.components.PageFrame(top = {}, framed = false) { CookingContent(id, close) }
+}
+
+@Composable
+private fun CookingContent(id: Long, close: () -> Unit) {
     val vm = graphViewModel(key = "details-$id") { RecipeDetailsViewModel(it, id) }
     val recipe by vm.recipe.collectAsState()
     val r = recipe ?: return

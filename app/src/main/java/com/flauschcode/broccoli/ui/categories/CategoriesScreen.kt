@@ -41,9 +41,10 @@ import com.flauschcode.broccoli.ui.components.EmptyState
 import com.flauschcode.broccoli.ui.components.PageBar
 import com.flauschcode.broccoli.ui.components.BarBack
 import com.flauschcode.broccoli.ui.components.BarTitle
-import com.flauschcode.broccoli.ui.components.BottomEdge
-import com.flauschcode.broccoli.ui.components.PagePanel
-import com.flauschcode.broccoli.ui.components.barColor
+import com.flauschcode.broccoli.ui.components.PageFrame
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Alignment
 import com.flauschcode.broccoli.ui.components.SegItem
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -68,25 +69,13 @@ fun CategoriesScreen(open: (Category) -> Unit, back: () -> Unit) {
     val deletedMessage = stringResource(R.string.category_deleted)
     val undoLabel = stringResource(R.string.undo)
 
-    Scaffold(
-        containerColor = barColor,
-        topBar = { PageBar(leading = { BarBack(back) }, title = { BarTitle(stringResource(R.string.categories)) }) },
-        bottomBar = { BottomEdge() },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { editing = Category("") },
-                icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text(stringResource(R.string.add_category)) },
-            )
-        },
-    ) { padding ->
-        val list = categories ?: return@Scaffold
-        if (list.isEmpty()) {
-            PagePanel(padding) { EmptyState(Icons.Outlined.Category, stringResource(R.string.no_categories_message), stringResource(R.string.add_first_category)) }
-            return@Scaffold
-        }
-        PagePanel(padding) {
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp), modifier = Modifier.fillMaxSize()) {
+    PageFrame(top = { PageBar(leading = { BarBack(back) }, title = { BarTitle(stringResource(R.string.categories)) }) }) {
+        val list = categories ?: return@PageFrame
+        Box(Modifier.fillMaxSize()) {
+            if (list.isEmpty()) {
+                EmptyState(Icons.Outlined.Category, stringResource(R.string.no_categories_message), stringResource(R.string.add_first_category))
+            } else {
+            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp), modifier = Modifier.fillMaxSize()) {
             itemsIndexed(list, key = { _, c -> c.categoryId }) { i, c ->
                 SegItem(
                     i, list.size, c.name,
@@ -97,6 +86,13 @@ fun CategoriesScreen(open: (Category) -> Unit, back: () -> Unit) {
                 )
             }
         }
+            }
+            ExtendedFloatingActionButton(
+                onClick = { editing = Category("") },
+                icon = { Icon(Icons.Filled.Add, null) },
+                text = { Text(stringResource(R.string.add_category)) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            )
         }
     }
 

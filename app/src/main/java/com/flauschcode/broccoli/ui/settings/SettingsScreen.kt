@@ -29,9 +29,8 @@ import androidx.compose.material3.Icon
 import com.flauschcode.broccoli.ui.components.PageBar
 import com.flauschcode.broccoli.ui.components.BarBack
 import com.flauschcode.broccoli.ui.components.BarTitle
-import com.flauschcode.broccoli.ui.components.BottomEdge
-import com.flauschcode.broccoli.ui.components.PagePanel
-import com.flauschcode.broccoli.ui.components.barColor
+import com.flauschcode.broccoli.ui.components.PageFrame
+import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -59,12 +58,8 @@ import com.flauschcode.broccoli.ui.theme.ThemePrefs
 
 @Composable
 private fun SettingsScaffold(title: String, back: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    Scaffold(
-        containerColor = barColor,
-        topBar = { PageBar(leading = { BarBack(back) }, title = { BarTitle(title) }) },
-        bottomBar = { BottomEdge() },
-    ) { padding ->
-        PagePanel(padding) {
+    PageFrame(top = { PageBar(leading = { BarBack(back) }, title = { BarTitle(title) }) }) {
+        Box(Modifier.fillMaxSize()) {
             LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp), modifier = Modifier.fillMaxSize(), content = content)
         }
     }

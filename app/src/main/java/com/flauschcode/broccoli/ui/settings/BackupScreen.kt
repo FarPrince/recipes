@@ -35,9 +35,7 @@ import androidx.compose.material3.Icon
 import com.flauschcode.broccoli.ui.components.PageBar
 import com.flauschcode.broccoli.ui.components.BarBack
 import com.flauschcode.broccoli.ui.components.BarTitle
-import com.flauschcode.broccoli.ui.components.BottomEdge
-import com.flauschcode.broccoli.ui.components.PagePanel
-import com.flauschcode.broccoli.ui.components.barColor
+import com.flauschcode.broccoli.ui.components.PageFrame
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -142,12 +140,8 @@ fun BackupScreen(back: () -> Unit) {
     val restoreFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { confirmRestore = it to false } }
     val restoreFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let { confirmRestore = it to true } }
 
-    Scaffold(
-        containerColor = barColor,
-        topBar = { PageBar(leading = { BarBack(back) }, title = { BarTitle(stringResource(R.string.backup_and_restore)) }) },
-        bottomBar = { BottomEdge() },
-    ) { padding ->
-        PagePanel(padding) {
+    PageFrame(top = { PageBar(leading = { BarBack(back) }, title = { BarTitle(stringResource(R.string.backup_and_restore)) }) }) {
+        Box(Modifier.fillMaxSize()) {
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp), modifier = Modifier.fillMaxSize()) {
             // Restoring and exporting show their progress here, without blocking the page.
             if (vm.busy) item { LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
