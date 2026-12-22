@@ -1,5 +1,7 @@
 package com.flauschcode.broccoli.ui.settings
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.flauschcode.broccoli.ui.components.DismissButton
 import com.flauschcode.broccoli.ui.components.ConfirmButton
 import com.flauschcode.broccoli.ui.components.SegSwitch
@@ -32,23 +34,19 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import com.flauschcode.broccoli.ui.components.MovingTitleBar
+import com.flauschcode.broccoli.ui.components.PageBar
+import com.flauschcode.broccoli.ui.components.BarBack
+import com.flauschcode.broccoli.ui.components.BarTitle
+import com.flauschcode.broccoli.ui.components.PageFrame
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -125,7 +123,6 @@ fun BackupScreen(back: () -> Unit) {
     val lastAt by rememberPreference(BackupPreferences.LAST_AT) { vm.prefs.lastBackupAt }
     val lastError by rememberPreference(BackupPreferences.LAST_ERROR) { vm.prefs.lastError }
     var confirmRestore by remember { mutableStateOf<Pair<Uri, Boolean>?>(null) }
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
     val pickFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -138,13 +135,9 @@ fun BackupScreen(back: () -> Unit) {
     val restoreFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { confirmRestore = it to false } }
     val restoreFolder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let { confirmRestore = it to true } }
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            MovingTitleBar(stringResource(R.string.backup_and_restore), scroll, back = back)
-        },
-    ) { padding ->
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = 32.dp), modifier = Modifier.fillMaxSize()) {
+    PageFrame(top = { PageBar(leading = { BarBack(back) }, title = { BarTitle(stringResource(R.string.backup_and_restore)) }) }) {
+        Box(Modifier.fillMaxSize()) {
+        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp), modifier = Modifier.fillMaxSize()) {
             // Restoring and exporting show their progress here, without blocking the page.
             if (vm.busy) item { LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 8.dp)) }
             item {
@@ -202,6 +195,7 @@ fun BackupScreen(back: () -> Unit) {
             item {
                 Text(stringResource(R.string.backup_format_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(4.dp, 16.dp))
             }
+        }
         }
     }
 

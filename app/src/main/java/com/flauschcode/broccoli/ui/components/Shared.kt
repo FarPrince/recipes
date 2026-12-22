@@ -71,7 +71,8 @@ private class PhotoCorners(private val toPage: () -> Float) : Shape {
     override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
         val r = with(density) { Corner.xl.toPx() }
         val p = toPage().coerceIn(0f, 1f)
-        val top = CornerRadius(r * (1f - p))
+        // The top stays round all the way (the card's corners, then the page panel's), so nothing pops in on landing.
+        val top = CornerRadius(r)
         val bottom = CornerRadius(r * p)
         return Outline.Rounded(RoundRect(size.toRect(), top, top, bottom, bottom))
     }

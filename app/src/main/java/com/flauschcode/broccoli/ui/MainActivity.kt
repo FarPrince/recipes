@@ -1,5 +1,7 @@
 package com.flauschcode.broccoli.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.content.Intent
 import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -15,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,7 +34,6 @@ import androidx.navigation.NavGraphBuilder
 import com.flauschcode.broccoli.ui.components.LocalNavAnimatedScope
 import com.flauschcode.broccoli.ui.components.LocalSharedTransition
 import com.flauschcode.broccoli.ui.components.LocalReturns
-import com.flauschcode.broccoli.ui.components.Origins
 import com.flauschcode.broccoli.ui.components.RETURN_MILLIS
 import com.flauschcode.broccoli.ui.components.ReturningPage
 import com.flauschcode.broccoli.ui.components.Returns
@@ -44,36 +44,22 @@ import androidx.compose.runtime.rememberCoroutineScope
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.mutableStateOf
+import com.flauschcode.broccoli.ui.components.barColor
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.filled.Category
-import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material3.Surface
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
-import com.flauschcode.broccoli.R
 import com.flauschcode.broccoli.ui.categories.CategoriesScreen
 import com.flauschcode.broccoli.ui.cooking.CookingScreen
 import com.flauschcode.broccoli.ui.details.RecipeDetailsScreen
@@ -114,6 +100,9 @@ class MainActivity : ComponentActivity() {
     private fun firstUrl(text: String): String? = Regex("""https?://\S+""").find(text)?.value ?: text.trim().takeIf { it.isNotEmpty() }
 }
 
+private val BarDecelerate = androidx.compose.animation.core.CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+private val BarAccelerate = androidx.compose.animation.core.CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
+
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
@@ -133,26 +122,28 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
     val popups = remember { PopupHost() }
     val bottomBars = remember { BottomBars() }
     val returns = remember { Returns() }
-    CompositionLocalProvider(LocalSnackbar provides snackbar, LocalMessages provides messages, LocalPopupHost provides popups, LocalBottomBars provides bottomBars, LocalReturns provides returns) {
-    Box(Modifier.fillMaxSize()) {
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
+    CompositionLocalProvider(
+        LocalSnackbar provides snackbar, LocalMessages provides messages, LocalPopupHost provides popups, LocalBottomBars provides bottomBars,
+        LocalReturns provides returns,
+    ) {
+    // Every page carries its own frame (bars and rounded panel), so going back moves the whole screen, as in PCRM.
+    Box(Modifier.fillMaxSize().background(barColor)) {
+    Surface(color = barColor, modifier = Modifier.fillMaxSize()) {
         SharedTransitionLayout {
         CompositionLocalProvider(LocalSharedTransition provides this) {
         // The theme's springs, like every other animation in the app.
         val spatial = MaterialTheme.motionScheme.defaultSpatialSpec<Float>()
         val effects = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
-        val settle = scaleIn(spatial, initialScale = 0.96f)
-        val land = fadeOut(tween(150, delayMillis = RETURN_MILLIS - 150))
+        // Going back, as in the other apps: the page underneath is there at once and settles in from 104%, while the
+        // page on top shrinks to 90% (following a back swipe), and fades only at the end.
+        val settle = fadeIn(tween(RETURN_MILLIS / 4)) + scaleIn(tween(RETURN_MILLIS), initialScale = 1.04f)
+        val land = fadeOut(tween(RETURN_MILLIS / 4, delayMillis = RETURN_MILLIS * 3 / 4))
         val goBack: AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition = { returns.goingBack(initialState.id); land }
-        NavHost(
+                    NavHost(
             nav, startDestination = RecipesRoute,
             // A new page fades in from 94% while the old one grows to 104%; going back reverses it.
             enterTransition = { fadeIn(effects) + scaleIn(spatial, initialScale = 0.94f) },
             exitTransition = { returns.coveredOver(initialState.id); fadeOut(effects) + scaleOut(spatial, targetScale = 1.04f) },
-            // Going back, the page underneath is already there in full (no fade), settling from 96%, while the
-            // page on top shrinks itself into the card or button it came from (ReturningPage), following the finger,
-            // and fades only as it lands. That late fade stays a delayed tween: a spring cannot wait, and predictive
-            // back needs the page solid until then.
             popEnterTransition = { settle },
             popExitTransition = goBack,
             // A back swipe has its own pair, which NavHost uses instead of the two above and which by default only
@@ -174,7 +165,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
             page<CategoriesRoute> {
                 CategoriesScreen(open = { category -> recipes.setCategory(category); nav.popBackStack(RecipesRoute, inclusive = false) }, back = { nav.popBackStack() })
             }
-            page<DetailsRoute>(origin = { Origins.recipe(it.id) }) { back ->
+            page<DetailsRoute> { back ->
                 val id = back.toRoute<DetailsRoute>().id
                 RecipeDetailsScreen(
                     id = id,
@@ -186,7 +177,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                     category = { c -> recipes.showCategory(c); nav.popBackStack(RecipesRoute, inclusive = false) },
                 )
             }
-            page<EditorRoute>(origin = { if (it == EditorRoute()) Origins.NEW_RECIPE else null }) { back ->
+            page<EditorRoute> { back ->
                 val route = back.toRoute<EditorRoute>()
                 EditorScreen(
                     route = route,
@@ -197,19 +188,19 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                     },
                 )
             }
-            page<CookingRoute>(origin = { Origins.cook(it.id) }) { back -> CookingScreen(back.toRoute<CookingRoute>().id, close = { nav.popBackStack() }) }
-            page<SettingsRoute>(origin = { Origins.SETTINGS }) {
+            page<CookingRoute> { back -> CookingScreen(back.toRoute<CookingRoute>().id, close = { nav.popBackStack() }) }
+            page<SettingsRoute> {
                 SettingsScreen(
                     back = { nav.popBackStack() },
                     backup = { nav.navigate(BackupRoute) },
                 )
             }
-            page<BackupRoute>(origin = { Origins.BACKUP }) { BackupScreen(back = { nav.popBackStack() }) }
+            page<BackupRoute> { BackupScreen(back = { nav.popBackStack() }) }
         }
         }
         }
     }
-    // Snackbars sit just above whatever the page has pinned to the bottom: Recipes' search bar, the editor's Save.
+    // Snackbars sit just above whatever the page has pinned to the bottom: Recipes' filters and search, the editor's Save.
     val pinned = when {
         destination?.hasRoute(RecipesRoute::class) == true -> bottomBars[BottomBarPage.RECIPES]
         destination?.hasRoute(EditorRoute::class) == true -> bottomBars[BottomBarPage.EDITOR]
@@ -224,13 +215,12 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
 
 /** A destination that hands its transition scope down, for the shared recipe photo. */
 private inline fun <reified T : Any> NavGraphBuilder.page(
-    noinline origin: (T) -> Any? = { null },
     noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit) =
     composable<T> { entry ->
-        // On its way out a page rounds its corners; going back, it shrinks into the card or button it came from.
-        val key = remember(entry) { origin(entry.toRoute<T>()) }
-        ReturningPage(entry.id, key, this@composable) {
-            CompositionLocalProvider(LocalNavAnimatedScope provides this@composable) { content(entry) }
+        ReturningPage(entry.id, this@composable) {
+            CompositionLocalProvider(LocalNavAnimatedScope provides this@composable) {
+                content(entry)
+            }
         }
     }
 

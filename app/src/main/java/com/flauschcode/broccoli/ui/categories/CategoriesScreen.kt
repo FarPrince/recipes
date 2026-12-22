@@ -1,5 +1,7 @@
 package com.flauschcode.broccoli.ui.categories
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.flauschcode.broccoli.ui.components.LocalMessages
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,26 +10,21 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Label
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -38,9 +35,13 @@ import com.flauschcode.broccoli.R
 import com.flauschcode.broccoli.category.Category
 import com.flauschcode.broccoli.di.ApplicationComponent
 import com.flauschcode.broccoli.ui.components.EmptyState
+import com.flauschcode.broccoli.ui.components.PageBar
+import com.flauschcode.broccoli.ui.components.BarBack
+import com.flauschcode.broccoli.ui.components.BarTitle
+import com.flauschcode.broccoli.ui.components.PageFrame
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.Alignment
 import com.flauschcode.broccoli.ui.components.SegItem
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import com.flauschcode.broccoli.ui.editor.CategoryNameDialog
 import com.flauschcode.broccoli.ui.graphViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -62,27 +63,13 @@ fun CategoriesScreen(open: (Category) -> Unit, back: () -> Unit) {
     val deletedMessage = stringResource(R.string.category_deleted)
     val undoLabel = stringResource(R.string.undo)
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.categories)) },
-                navigationIcon = { IconButton(onClick = back, shapes = IconButtonDefaults.shapes()) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) } },
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { editing = Category("") },
-                icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text(stringResource(R.string.add_category)) },
-            )
-        },
-    ) { padding ->
-        val list = categories ?: return@Scaffold
-        if (list.isEmpty()) {
-            EmptyState(Icons.Outlined.Category, stringResource(R.string.no_categories_message), stringResource(R.string.add_first_category), Modifier.padding(padding))
-            return@Scaffold
-        }
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = 112.dp), modifier = Modifier.fillMaxSize()) {
+    PageFrame(top = { PageBar(leading = { BarBack(back) }, title = { BarTitle(stringResource(R.string.categories)) }) }) {
+        val list = categories ?: return@PageFrame
+        Box(Modifier.fillMaxSize()) {
+            if (list.isEmpty()) {
+                EmptyState(Icons.Outlined.Category, stringResource(R.string.no_categories_message), stringResource(R.string.add_first_category))
+            } else {
+            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 112.dp), modifier = Modifier.fillMaxSize()) {
             itemsIndexed(list, key = { _, c -> c.categoryId }) { i, c ->
                 SegItem(
                     i, list.size, c.name,
@@ -92,6 +79,14 @@ fun CategoriesScreen(open: (Category) -> Unit, back: () -> Unit) {
                     modifier = Modifier.animateItem(),
                 )
             }
+        }
+            }
+            ExtendedFloatingActionButton(
+                onClick = { editing = Category("") },
+                icon = { Icon(Icons.Filled.Add, null) },
+                text = { Text(stringResource(R.string.add_category)) },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            )
         }
     }
 

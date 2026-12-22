@@ -1,7 +1,8 @@
 package com.flauschcode.broccoli.ui.editor
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.Surface
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.ui.text.input.ImeAction
@@ -26,7 +27,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -44,37 +44,27 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.outlined.AddAPhoto
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -84,9 +74,12 @@ import com.flauschcode.broccoli.ui.components.LoadingCover
 import androidx.compose.foundation.shape.CircleShape
 import com.flauschcode.broccoli.ui.components.BottomBarPage
 import com.flauschcode.broccoli.ui.components.bottomBarOf
+import com.flauschcode.broccoli.ui.components.PageBar
+import com.flauschcode.broccoli.ui.components.BarTitle
+import com.flauschcode.broccoli.ui.components.PageFrame
+import com.flauschcode.broccoli.ui.components.barColor
 import com.flauschcode.broccoli.ui.EditorRoute
 import com.flauschcode.broccoli.ui.components.SectionTitle
-import com.flauschcode.broccoli.ui.graph
 import com.flauschcode.broccoli.ui.graphViewModel
 import com.flauschcode.broccoli.ui.recipes.RecipeImage
 import com.flauschcode.broccoli.ui.theme.Corner
@@ -103,7 +96,11 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
     var photoMenu by remember { mutableStateOf(false) }
     var newCategory by remember { mutableStateOf(false) }
     var pendingCamera by rememberSaveable { mutableStateOf<String?>(null) }
-    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
+    // Opening a saved recipe loads in a blink: the cover only comes if it takes longer, so the page itself can animate in.
+    var coverShown by remember { mutableStateOf(false) }
+    LaunchedEffect(vm.loading) {
+        if (vm.loading) { kotlinx.coroutines.delay(300); coverShown = vm.loading } else coverShown = false
+    }
 
     val messages = LocalMessages.current
     var titleError by rememberSaveable { mutableStateOf(false) }
@@ -120,19 +117,17 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
     // Only catch back when there are changes to lose, so a clean editor keeps the predictive back animation.
     BackHandler(enabled = vm.dirty) { tryClose() }
 
-    Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(if (route.id != 0L) R.string.edit_recipe else R.string.new_recipe)) },
-                navigationIcon = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = ::tryClose) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } },
-                scrollBehavior = scroll,
+    PageFrame(
+        top = {
+            PageBar(
+                leading = { com.flauschcode.broccoli.ui.components.BarChip(::tryClose) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } },
+                title = { BarTitle(stringResource(if (route.id != 0L) R.string.edit_recipe else R.string.new_recipe)) },
             )
         },
-        bottomBar = {
+        bottom = {
             // Save stays in reach, pinned just above the keyboard.
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().bottomBarOf(BottomBarPage.EDITOR).padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Surface(color = barColor) {
+                Row(Modifier.fillMaxWidth().bottomBarOf(BottomBarPage.EDITOR).padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Button(
                         enabled = !vm.loading,
                         shapes = ButtonDefaults.shapes(),
@@ -148,10 +143,10 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
                 }
             }
         },
-    ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding)) {
+    ) {
+        Box(Modifier.fillMaxSize()) {
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 24.dp),
             ) {
                 Box(Modifier.align(Alignment.CenterHorizontally).widthIn(max = 640.dp)) {
                     Box(
@@ -230,7 +225,9 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
             }
 
             // While importing, a solid page covers the empty form and takes every tap.
-            LoadingCover(vm.loading, if (route.importUrl != null) stringResource(R.string.importing) else null)
+            // Touches are blocked from the start; only the spinner waits, so a quick load lets the page animate in.
+            if (vm.loading) Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } })
+            LoadingCover(coverShown, if (route.importUrl != null) stringResource(R.string.importing) else null)
         }
     }
 

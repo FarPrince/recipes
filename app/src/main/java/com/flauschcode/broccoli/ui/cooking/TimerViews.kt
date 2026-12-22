@@ -1,5 +1,7 @@
 package com.flauschcode.broccoli.ui.cooking
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,7 +14,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import android.Manifest
 import android.os.Build
 import android.os.SystemClock
@@ -52,7 +53,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -117,7 +117,7 @@ fun TimersPanel(modifier: Modifier = Modifier) {
         LaunchedEffect(Unit) { while (true) { now = SystemClock.elapsedRealtime(); delay(200) } }
         // Every timer stays on screen: one gets the full card, more share the width in a grid of compact cards
         // (two across on a phone, more on wider screens) and wrap onto new rows.
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 16.dp)) {
             val gap = 8.dp
             val columns = if (timers.size == 1) 1 else (maxWidth / 180.dp).toInt().coerceIn(2, 4).coerceAtMost(timers.size)
             val cardWidth = (maxWidth - gap * (columns - 1)) / columns
