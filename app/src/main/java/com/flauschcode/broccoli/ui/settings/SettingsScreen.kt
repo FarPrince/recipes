@@ -1,49 +1,33 @@
 package com.flauschcode.broccoli.ui.settings
 
-import com.flauschcode.broccoli.ui.components.Origins
-import com.flauschcode.broccoli.ui.components.returnOrigin
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.flauschcode.broccoli.ui.components.SegSwitch
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import androidx.appcompat.app.AppCompatDelegate
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BrightnessMedium
 import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Contrast
-import androidx.compose.material.icons.outlined.Favorite
-import androidx.compose.material.icons.outlined.Gavel
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PrivacyTip
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import com.flauschcode.broccoli.ui.components.MovingTitleBar
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
+import com.flauschcode.broccoli.ui.components.PageBar
+import com.flauschcode.broccoli.ui.components.BarBack
+import com.flauschcode.broccoli.ui.components.BarTitle
+import com.flauschcode.broccoli.ui.components.PageFrame
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.preference.PreferenceManager
-import com.flauschcode.broccoli.BuildConfig
 import com.flauschcode.broccoli.R
 import com.flauschcode.broccoli.ui.components.SectionTitle
 import com.flauschcode.broccoli.ui.components.SegItem
@@ -54,14 +38,10 @@ import com.flauschcode.broccoli.ui.theme.ThemePrefs
 
 @Composable
 private fun SettingsScaffold(title: String, back: () -> Unit, content: androidx.compose.foundation.lazy.LazyListScope.() -> Unit) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            MovingTitleBar(title, scroll, back = back)
-        },
-    ) { padding ->
-        LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 24.dp), modifier = Modifier.fillMaxSize(), content = content)
+    PageFrame(top = { PageBar(leading = { BarBack(back) }, title = { BarTitle(title) }) }) {
+        Box(Modifier.fillMaxSize()) {
+            LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp), modifier = Modifier.fillMaxSize(), content = content)
+        }
     }
 }
 
@@ -120,7 +100,7 @@ fun SettingsScreen(back: () -> Unit, backup: () -> Unit) {
 
 
         item { SectionTitle(stringResource(R.string.data)) }
-        item { SegItem(0, 1, stringResource(R.string.backup_and_restore), supporting = stringResource(R.string.backup_settings_summary), leading = { Icon(Icons.Outlined.Backup, null) }, onClick = backup, modifier = Modifier.returnOrigin(Origins.BACKUP)) }
+        item { SegItem(0, 1, stringResource(R.string.backup_and_restore), supporting = stringResource(R.string.backup_settings_summary), leading = { Icon(Icons.Outlined.Backup, null) }, onClick = backup) }
 
     }
 }

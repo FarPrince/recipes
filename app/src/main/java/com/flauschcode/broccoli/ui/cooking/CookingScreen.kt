@@ -1,5 +1,7 @@
 package com.flauschcode.broccoli.ui.cooking
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.material.icons.automirrored.filled.Label
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,12 +30,12 @@ import com.flauschcode.broccoli.ui.components.ConfirmButton
 import com.flauschcode.broccoli.ui.components.InfoPill
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -47,36 +49,27 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
@@ -133,8 +126,51 @@ fun CookingScreen(id: Long, close: () -> Unit) {
     LaunchedEffect(Unit) { keys.requestFocus() }
     fun turn(by: Int) = scope.launch { pager.animateScrollToPage((pager.currentPage + by).coerceIn(0, (pages.size - 1).coerceAtLeast(0))) }
 
-    Scaffold(
-        modifier = Modifier
+    com.flauschcode.broccoli.ui.components.PageFrame(
+        top = {
+            // Progress, the recipe's name and the ingredients adjuster in the header.
+            Column {
+                com.flauschcode.broccoli.ui.components.PageBar(
+                    leading = { com.flauschcode.broccoli.ui.components.BarChip(close) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } },
+                    actions = if (ingredientSections.isEmpty()) emptyList() else listOf({ shape, width ->
+                        com.flauschcode.broccoli.ui.components.BarTile({ scaling = true }, shape, width) { Icon(Icons.Filled.Tune, stringResource(R.string.adjust_ingredients)) }
+                    }),
+                    title = { com.flauschcode.broccoli.ui.components.BarTitle(r.title) },
+                )
+                if (pages.isNotEmpty()) Box(Modifier.fillMaxWidth().background(com.flauschcode.broccoli.ui.components.barColor)) {
+                    LinearWavyProgressIndicator(
+                        // Follows your finger while you swipe between steps.
+                        progress = { ((pager.currentPage + pager.currentPageOffsetFraction + 1f) / pages.size).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = 12.dp),
+                    )
+                }
+            }
+        },
+        bottom = if (pages.isEmpty()) null else ({
+            // Back and next in the footer.
+            Row(
+                Modifier.fillMaxWidth().background(com.flauschcode.broccoli.ui.components.barColor).padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                FilledTonalButton(
+                    onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } },
+                    enabled = pager.currentPage > 0, shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.weight(1f).size(height = 56.dp, width = 0.dp),
+                ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.previous)) }
+                val last = pager.currentPage == pages.lastIndex
+                Button(
+                    onClick = { if (last) close() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
+                    shapes = ButtonDefaults.shapes(),
+                    modifier = Modifier.weight(2f).size(height = 56.dp, width = 0.dp),
+                ) {
+                    Icon(if (last) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward, null)
+                    Text(stringResource(if (last) R.string.done else R.string.next), Modifier.padding(start = 8.dp))
+                }
+            }
+        }),
+    ) {
+        Column(
+            Modifier.fillMaxSize()
             .focusRequester(keys)
             .onPreviewKeyEvent { e ->
                 when (e.key) {
@@ -144,28 +180,13 @@ fun CookingScreen(id: Long, close: () -> Unit) {
                 }
             }
             .focusable(),
-        topBar = {
-            TopAppBar(
-                title = { Text(r.title, maxLines = 1) },
-                navigationIcon = { IconButton(shapes = IconButtonDefaults.shapes(), onClick = close) { Icon(Icons.Filled.Close, stringResource(R.string.close)) } },
-                actions = {
-                    if (ingredientSections.isNotEmpty()) IconButton(shapes = IconButtonDefaults.shapes(), onClick = { scaling = true }) { Icon(Icons.Filled.Tune, stringResource(R.string.adjust_ingredients)) }
-                },
-            )
-        },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        ) {
             if (pages.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.no_ingredients_and_directions_message), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium)
                 }
                 return@Column
             }
-            LinearWavyProgressIndicator(
-                // Follows your finger while you swipe between steps.
-                progress = { ((pager.currentPage + pager.currentPageOffsetFraction + 1f) / pages.size).coerceIn(0f, 1f) },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-            )
             HorizontalPager(pager, modifier = Modifier.weight(1f)) { index ->
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -186,25 +207,6 @@ fun CookingScreen(id: Long, close: () -> Unit) {
                 }
             }
             TimersPanel(Modifier.padding(top = 8.dp))
-            Row(
-                Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                FilledTonalButton(
-                    onClick = { scope.launch { pager.animateScrollToPage(pager.currentPage - 1) } },
-                    enabled = pager.currentPage > 0, shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.weight(1f).size(height = 56.dp, width = 0.dp),
-                ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.previous)) }
-                val last = pager.currentPage == pages.lastIndex
-                Button(
-                    onClick = { if (last) close() else scope.launch { pager.animateScrollToPage(pager.currentPage + 1) } },
-                    shapes = ButtonDefaults.shapes(),
-                    modifier = Modifier.weight(2f).size(height = 56.dp, width = 0.dp),
-                ) {
-                    Icon(if (last) Icons.Filled.Check else Icons.AutoMirrored.Filled.ArrowForward, null)
-                    Text(stringResource(if (last) R.string.done else R.string.next), Modifier.padding(start = 8.dp))
-                }
-            }
         }
     }
 

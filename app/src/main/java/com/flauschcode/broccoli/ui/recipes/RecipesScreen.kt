@@ -1,7 +1,7 @@
 package com.flauschcode.broccoli.ui.recipes
 
-import com.flauschcode.broccoli.ui.components.Origins
-import com.flauschcode.broccoli.ui.components.returnOrigin
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.content.ClipboardManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -16,15 +16,9 @@ import com.flauschcode.broccoli.ui.components.sharedTitle
 import com.flauschcode.broccoli.ui.components.KitMenuItem
 import com.flauschcode.broccoli.ui.components.SlideButton
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.windowInsetsPadding
 import com.flauschcode.broccoli.ui.components.sharedPhoto
 import kotlinx.coroutines.launch
 import android.content.Context
-import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,39 +51,28 @@ import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.flauschcode.broccoli.ui.components.bottomBarOf
 import com.flauschcode.broccoli.ui.components.BottomBarPage
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -121,6 +104,9 @@ import com.flauschcode.broccoli.recipe.images.RecipeImageService
 import com.flauschcode.broccoli.ui.components.EmptyState
 import com.flauschcode.broccoli.ui.components.SearchPill
 import com.flauschcode.broccoli.ui.components.TopLevelBar
+import com.flauschcode.broccoli.ui.components.PageFrame
+import com.flauschcode.broccoli.ui.components.BarTile
+import com.flauschcode.broccoli.ui.components.barColor
 import com.flauschcode.broccoli.ui.theme.CardShape
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -141,49 +127,43 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
     val context = LocalContext.current
     val messages = LocalMessages.current
     val haptics = LocalHapticFeedback.current
-    // The title and button pills fill in with colour once cards are scrolling underneath them.
     // When a filter, the search or the order changes, the cards deal in again, one after another.
     val dealtAt = remember(recipes) { vm.dealFor(Triple(filter, sort, recipes != null)) }
-    val topFill by animateFloatAsState(if (grid.canScrollBackward) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "top")
 
-    Scaffold(
-        topBar = {
+    PageFrame(
+        top = {
             TopLevelBar(
                 onSettings = settings,
-                fill = { topFill },
-                actions = {
-                    Box {
-                        IconButton(onClick = { sortMenu = true }, shapes = IconButtonDefaults.shapes()) {
-                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort))
-                        }
-                        KitMenu(expanded = sortMenu, onDismiss = { sortMenu = false }) {
-                            listOf(RecipeSort.TITLE to R.string.sort_title, RecipeSort.NEWEST to R.string.sort_newest, RecipeSort.COOKED to R.string.sort_cooked).forEach { (order, label) ->
-                                KitMenuItem(stringResource(label), selected = sort == order, onClick = { sortMenu = false; vm.setSort(order) })
+                actions = listOf(
+                    { shape, width ->
+                        Box {
+                            BarTile({ sortMenu = true }, shape, width) { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort)) }
+                            KitMenu(expanded = sortMenu, onDismiss = { sortMenu = false }) {
+                                listOf(RecipeSort.TITLE to R.string.sort_title, RecipeSort.NEWEST to R.string.sort_newest, RecipeSort.COOKED to R.string.sort_cooked).forEach { (order, label) ->
+                                    KitMenuItem(stringResource(label), selected = sort == order, onClick = { sortMenu = false; vm.setSort(order) })
+                                }
                             }
                         }
-                    }
-                    IconButton(onClick = { importing = true }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(Icons.Filled.Link, contentDescription = stringResource(R.string.import_from_web))
-                    }
-                    IconButton(onClick = create, shapes = IconButtonDefaults.shapes(), modifier = Modifier.returnOrigin(Origins.NEW_RECIPE)) {
-                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_recipe))
-                    }
-                },
+                    },
+                    { shape, width -> BarTile({ importing = true }, shape, width) { Icon(Icons.Filled.Link, contentDescription = stringResource(R.string.import_from_web)) } },
+                    { shape, width ->
+                        BarTile(create, shape, width) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_recipe)) }
+                    },
+                ),
             ) {
-                Text(stringResource(R.string.recipes), style = MaterialTheme.typography.headlineMediumEmphasized)
+                com.flauschcode.broccoli.ui.components.BarTitle(stringResource(R.string.recipes))
             }
         },
-        bottomBar = {
-            // A floating bar with rounded corners, above the navigation bar; the grid scrolls under and around it,
-            // and it rides up with the keyboard.
-            Box(Modifier.windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)).padding(start = 12.dp, end = 12.dp, bottom = 12.dp).bottomBarOf(BottomBarPage.RECIPES)) {
+        bottom = {
+            // The flat bar docked at the bottom, like the top bar; it rides up with the keyboard.
+            Box(Modifier.bottomBarOf(BottomBarPage.RECIPES)) {
                 Surface(
-                    shape = RoundedCornerShape(36.dp), color = MaterialTheme.colorScheme.surfaceContainer,
-                    shadowElevation = 6.dp, modifier = Modifier.fillMaxWidth(),
+                    shape = androidx.compose.ui.graphics.RectangleShape, color = barColor,
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     // A chip already sits below the top of its larger touch target, so that part of the inset comes free.
                     val chipTouchInset = ((LocalMinimumInteractiveComponentSize.current.takeOrElse { 0.dp } - FilterChipDefaults.Height) / 2).coerceAtLeast(0.dp)
-                    Column(Modifier.padding(top = BarInset - chipTouchInset)) {
+                    Column(Modifier.padding(top = (8.dp - chipTouchInset).coerceAtLeast(0.dp))) {
                         FilterRow(vm, filter, categories, editCategories)
                         Row(Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, bottom = BarInset), verticalAlignment = Alignment.CenterVertically) {
                             SlideButton(
@@ -202,11 +182,13 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                 }
             }
         },
-    ) { padding ->
+    ) {
+        Box(Modifier.fillMaxSize()) {
         LazyVerticalStaggeredGrid(
             state = grid,
             columns = StaggeredGridCells.Adaptive(168.dp),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding() + 16.dp),
+            // 12 here and 4 around the panel add up to the 16 the grid always had, so the column count stays the same at every width.
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalItemSpacing = 12.dp,
             modifier = Modifier.fillMaxSize(),
@@ -249,12 +231,13 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                 }
             }
         }
+        }
     }
 
     if (importing) ImportDialog(onDismiss = { importing = false }, onImport = { importing = false; importUrl(it) })
 }
 
-/** The gap between the floating bar's edges and what it holds: above the chips' visible tops and below the search pill. */
+/** The gap between the bar's edges and what it holds: above the chips' visible tops and below the search pill. */
 private val BarInset = 20.dp
 
 /**
@@ -383,7 +366,6 @@ fun RecipeCard(recipe: Recipe, images: RecipeImageService, onClick: () -> Unit, 
     Card(
         shape = CardShape,
         modifier = modifier
-            .returnOrigin(Origins.recipe(recipe.recipeId))
             .graphicsLayer { scaleX = squash; scaleY = squash }
             .clip(CardShape)
             .combinedClickable(interactionSource = interaction, indication = ripple(), onClick = onClick, onLongClick = onLongClick),

@@ -2,6 +2,7 @@ package com.flauschcode.broccoli.ui.components
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,9 +18,9 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -159,38 +161,109 @@ fun InfoRow(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** The colour of the flat bars at the top and bottom, and of the backdrop around the page's rounded panel. */
+val barColor: Color
+    @Composable get() {
+        // Darker than the page in both themes: the darkest surface in dark, the dim surface in light.
+        val c = MaterialTheme.colorScheme
+        return if (c.surface.luminance() < 0.5f) c.surfaceContainerLowest else c.surfaceDim
+    }
+
+/** One button of the bar's group: a filled tile, as in the mock-up. [shape] says whether it is an end or a middle one. */
+typealias BarAction = @Composable (shape: androidx.compose.ui.graphics.Shape, width: androidx.compose.ui.unit.Dp) -> Unit
+
+/** A filled tile for a bar button. */
+@Composable
+fun BarTile(
+    onClick: () -> Unit, shape: androidx.compose.ui.graphics.Shape, width: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier, content: @Composable () -> Unit,
+) {
+    Surface(
+        onClick = onClick, shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface, modifier = modifier.size(width = width, height = 44.dp),
+    ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() } }
+}
+
+/** The page's buttons as the mock-up draws them: separate tiles 3 dp apart, round at the ends of the group, square-ish inside. */
+@Composable
+private fun BarActions(actions: List<BarAction>) {
+    val end = 22.dp
+    val inner = 6.dp
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        actions.forEachIndexed { i, action ->
+            val shape = when {
+                actions.size == 1 -> CircleShape
+                i == 0 -> androidx.compose.foundation.shape.RoundedCornerShape(end, inner, inner, end)
+                i == actions.lastIndex -> androidx.compose.foundation.shape.RoundedCornerShape(inner, end, end, inner)
+                else -> androidx.compose.foundation.shape.RoundedCornerShape(inner)
+            }
+            action(shape, if (actions.size == 1) 44.dp else 48.dp)
+        }
+    }
+}
+
 /**
- * The bar at the top of every top-level page: the page's own content (a search field or a title) on the left,
- * and the settings button always in the same place on the right.
+ * The flat bar at the top of a page: the title on the left and all of the page's buttons grouped on the right.
+ * [leading] is a back or close button, when the page has one.
+ */
+@Composable
+fun PageBar(
+    modifier: Modifier = Modifier,
+    leading: (@Composable () -> Unit)? = null,
+    actions: List<BarAction> = emptyList(),
+    title: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
+) {
+    Row(
+        modifier.fillMaxWidth().background(barColor).statusBarsPadding()
+            .height(64.dp).padding(start = if (leading == null) 20.dp else 14.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (leading != null) { leading(); Spacer(Modifier.size(12.dp)) }
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = title)
+        if (actions.isNotEmpty()) BarActions(actions)
+    }
+}
+
+@Composable
+fun BarBack(onClick: () -> Unit) {
+    BarChip(onClick) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+}
+
+/** The round button at the leading side of a bar (back, or close), as in PCRM: a circle on the raised surface colour. */
+@Composable
+fun BarChip(onClick: () -> Unit, content: @Composable () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Surface(shape = CircleShape, color = c.surfaceContainerHigh, contentColor = c.onSurface) {
+        IconButton(onClick = onClick, shapes = IconButtonDefaults.shapes()) { content() }
+    }
+}
+
+/** How a page title looks in the bar, the same in every app. */
+val BarTitleStyle: androidx.compose.ui.text.TextStyle
+    @Composable get() = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+
+/** A page title in the bar. */
+@Composable
+fun BarTitle(text: String) {
+    Text(text, style = BarTitleStyle, maxLines = 1, overflow = TextOverflow.Ellipsis)
+}
+
+/**
+ * The bar at the top of every top-level page: a flat bar with the page's title on the left and all of its
+ * buttons grouped on the right, the settings button last and always in the same place.
  */
 @Composable
 fun TopLevelBar(
     onSettings: () -> Unit, modifier: Modifier = Modifier,
-    fill: () -> Float = { 0f },
-    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+    actions: List<BarAction> = emptyList(),
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
-    // No bar: the title and the buttons sit in two pills that take the toolbar colour as content scrolls beneath them.
-    val content0 = MaterialTheme.colorScheme.onSurface
-    val tint = androidx.compose.ui.graphics.lerp(content0, TitleBarColors.onPill, fill().coerceIn(0f, 1f))
-    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides tint) {
-        Row(
-            modifier.fillMaxWidth().statusBarScrim(fill).statusBarsPadding().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 4.dp).height(56.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(1f)) {
-                TitlePill(fill, contentPadding = 14.dp) { Row(verticalAlignment = Alignment.CenterVertically, content = content) }
-            }
-            TitlePill(fill, contentPadding = 0.dp) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    actions()
-                    IconButton(onClick = onSettings, shapes = IconButtonDefaults.shapes(), modifier = Modifier.returnOrigin(Origins.SETTINGS)) {
-                        Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
-                    }
-                }
-            }
+    val settings: BarAction = { shape, width ->
+        BarTile(onSettings, shape, width) {
+            Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
         }
     }
+    PageBar(modifier, title = content, actions = actions + settings)
 }
 
 /**
