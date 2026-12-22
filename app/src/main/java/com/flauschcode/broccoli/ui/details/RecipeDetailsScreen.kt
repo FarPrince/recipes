@@ -147,6 +147,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
 
 private val stepShapes = listOf(
@@ -264,6 +267,8 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                 Box {
                     IconToggleButton(
                         checked = menu, onCheckedChange = { menu = it }, shapes = IconButtonDefaults.toggleableShapes(),
+                        // Read out as a menu button that is open or closed, not as a checkbox.
+                        modifier = Modifier.semantics { role = Role.Button; stateDescription = if (menu) "Menu open" else "Menu closed" },
                         colors = IconButtonDefaults.iconToggleButtonColors(
                             checkedContainerColor = androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface, 0.12f),
                             checkedContentColor = MaterialTheme.colorScheme.onSurface,

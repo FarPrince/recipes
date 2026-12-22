@@ -71,7 +71,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.flauschcode.broccoli.R
 import com.flauschcode.broccoli.ui.components.LoadingCover
-import androidx.compose.foundation.shape.CircleShape
 import com.flauschcode.broccoli.ui.components.BottomBarPage
 import com.flauschcode.broccoli.ui.components.bottomBarOf
 import com.flauschcode.broccoli.ui.components.PageBar
