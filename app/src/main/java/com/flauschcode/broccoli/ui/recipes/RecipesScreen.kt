@@ -122,6 +122,7 @@ import com.flauschcode.broccoli.ui.components.EmptyState
 import com.flauschcode.broccoli.ui.components.SearchPill
 import com.flauschcode.broccoli.ui.components.TopLevelBar
 import com.flauschcode.broccoli.ui.components.PageFrame
+import com.flauschcode.broccoli.ui.components.BarTile
 import com.flauschcode.broccoli.ui.components.barColor
 import com.flauschcode.broccoli.ui.theme.CardShape
 
@@ -150,24 +151,22 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
         top = {
             TopLevelBar(
                 onSettings = settings,
-                actions = {
-                    Box {
-                        IconButton(onClick = { sortMenu = true }, shapes = IconButtonDefaults.shapes()) {
-                            Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort))
-                        }
-                        KitMenu(expanded = sortMenu, onDismiss = { sortMenu = false }) {
-                            listOf(RecipeSort.TITLE to R.string.sort_title, RecipeSort.NEWEST to R.string.sort_newest, RecipeSort.COOKED to R.string.sort_cooked).forEach { (order, label) ->
-                                KitMenuItem(stringResource(label), selected = sort == order, onClick = { sortMenu = false; vm.setSort(order) })
+                actions = listOf(
+                    { shape, width ->
+                        Box {
+                            BarTile({ sortMenu = true }, shape, width) { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort)) }
+                            KitMenu(expanded = sortMenu, onDismiss = { sortMenu = false }) {
+                                listOf(RecipeSort.TITLE to R.string.sort_title, RecipeSort.NEWEST to R.string.sort_newest, RecipeSort.COOKED to R.string.sort_cooked).forEach { (order, label) ->
+                                    KitMenuItem(stringResource(label), selected = sort == order, onClick = { sortMenu = false; vm.setSort(order) })
+                                }
                             }
                         }
-                    }
-                    IconButton(onClick = { importing = true }, shapes = IconButtonDefaults.shapes()) {
-                        Icon(Icons.Filled.Link, contentDescription = stringResource(R.string.import_from_web))
-                    }
-                    IconButton(onClick = create, shapes = IconButtonDefaults.shapes(), modifier = Modifier.returnOrigin(Origins.NEW_RECIPE)) {
-                        Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_recipe))
-                    }
-                },
+                    },
+                    { shape, width -> BarTile({ importing = true }, shape, width) { Icon(Icons.Filled.Link, contentDescription = stringResource(R.string.import_from_web)) } },
+                    { shape, width ->
+                        BarTile(create, shape, width, Modifier.returnOrigin(Origins.NEW_RECIPE)) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_recipe)) }
+                    },
+                ),
             ) {
                 com.flauschcode.broccoli.ui.components.BarTitle(stringResource(R.string.recipes))
             }

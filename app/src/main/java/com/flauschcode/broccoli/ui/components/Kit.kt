@@ -191,6 +191,39 @@ fun BottomEdge() {
     Spacer(Modifier.fillMaxWidth().background(barColor).navigationBarsPadding().height(8.dp))
 }
 
+/** One button of the bar's group: a filled tile, as in the mock-up. [shape] says whether it is an end or a middle one. */
+typealias BarAction = @Composable (shape: androidx.compose.ui.graphics.Shape, width: androidx.compose.ui.unit.Dp) -> Unit
+
+/** A filled tile for a bar button. */
+@Composable
+fun BarTile(
+    onClick: () -> Unit, shape: androidx.compose.ui.graphics.Shape, width: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier, content: @Composable () -> Unit,
+) {
+    Surface(
+        onClick = onClick, shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        contentColor = MaterialTheme.colorScheme.onSurface, modifier = modifier.size(width = width, height = 44.dp),
+    ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() } }
+}
+
+/** The page's buttons as the mock-up draws them: separate tiles 3 dp apart, round at the ends of the group, square-ish inside. */
+@Composable
+private fun BarActions(actions: List<BarAction>) {
+    val end = 22.dp
+    val inner = 6.dp
+    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        actions.forEachIndexed { i, action ->
+            val shape = when {
+                actions.size == 1 -> CircleShape
+                i == 0 -> androidx.compose.foundation.shape.RoundedCornerShape(end, inner, inner, end)
+                i == actions.lastIndex -> androidx.compose.foundation.shape.RoundedCornerShape(inner, end, end, inner)
+                else -> androidx.compose.foundation.shape.RoundedCornerShape(inner)
+            }
+            action(shape, if (actions.size == 1) 44.dp else 48.dp)
+        }
+    }
+}
+
 /**
  * The flat bar at the top of a page: the title on the left and all of the page's buttons grouped on the right.
  * [leading] is a back or close button, when the page has one.
@@ -199,23 +232,17 @@ fun BottomEdge() {
 fun PageBar(
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
-    actions: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
+    actions: List<BarAction> = emptyList(),
     title: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     Row(
         modifier.fillMaxWidth().background(barColor).statusBarsPadding()
-            .padding(start = if (leading == null) 20.dp else 14.dp, end = 14.dp).height(56.dp),
+            .height(64.dp).padding(start = if (leading == null) 20.dp else 14.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (leading != null) { leading(); Spacer(Modifier.size(12.dp)) }
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, content = title)
-        // The page's buttons grouped in one rounded pill on the right, as in the mock-up and PCRM.
-        if (actions != null) Surface(
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface,
-        ) {
-            Row(Modifier.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, content = actions)
-        }
+        if (actions.isNotEmpty()) BarActions(actions)
     }
 }
 
@@ -251,15 +278,15 @@ fun BarTitle(text: String) {
 @Composable
 fun TopLevelBar(
     onSettings: () -> Unit, modifier: Modifier = Modifier,
-    actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
+    actions: List<BarAction> = emptyList(),
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
-    PageBar(modifier, title = content, actions = {
-        actions()
-        IconButton(onClick = onSettings, shapes = IconButtonDefaults.shapes(), modifier = Modifier.returnOrigin(Origins.SETTINGS)) {
+    val settings: BarAction = { shape, width ->
+        BarTile(onSettings, shape, width, Modifier.returnOrigin(Origins.SETTINGS)) {
             Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
         }
-    })
+    }
+    PageBar(modifier, title = content, actions = actions + settings)
 }
 
 /**

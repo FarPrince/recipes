@@ -197,7 +197,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
                 Box(Modifier.fillMaxWidth()) { c?.top?.invoke() }
             }
             Box(
-                Modifier.weight(1f).fillMaxWidth().padding(horizontal = margin).padding(bottom = margin)
+                Modifier.weight(1f).fillMaxWidth().padding(start = margin, end = margin, bottom = margin, top = margin * 2)
                     .clip(panelShape).background(MaterialTheme.colorScheme.surface)
                     .then(if (framed) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, panelShape) else Modifier),
             ) {

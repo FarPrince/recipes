@@ -107,7 +107,11 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
     var photoMenu by remember { mutableStateOf(false) }
     var newCategory by remember { mutableStateOf(false) }
     var pendingCamera by rememberSaveable { mutableStateOf<String?>(null) }
-    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
+    // Opening a saved recipe loads in a blink: the cover only comes if it takes longer, so the page itself can animate in.
+    var coverShown by remember { mutableStateOf(false) }
+    LaunchedEffect(vm.loading) {
+        if (vm.loading) { kotlinx.coroutines.delay(300); coverShown = vm.loading } else coverShown = false
+    }
 
     val messages = LocalMessages.current
     var titleError by rememberSaveable { mutableStateOf(false) }
@@ -232,7 +236,7 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
             }
 
             // While importing, a solid page covers the empty form and takes every tap.
-            LoadingCover(vm.loading, if (route.importUrl != null) stringResource(R.string.importing) else null)
+            LoadingCover(coverShown, if (route.importUrl != null) stringResource(R.string.importing) else null)
         }
     }
 
