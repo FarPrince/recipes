@@ -158,8 +158,16 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
                             RecipeImage("", vm.images, Modifier.fillMaxSize())
                         }
                         // On a tonal disc, so it shows on dark photos as well as on the empty slot.
+                        // While its menu is out the disc squares up and its fill turns lighter.
+                        val discCorner by androidx.compose.animation.core.animateDpAsState(
+                            if (photoMenu) 14.dp else 24.dp, MaterialTheme.motionScheme.fastSpatialSpec(), label = "discShape",
+                        )
+                        val discFill by androidx.compose.animation.animateColorAsState(
+                            MaterialTheme.colorScheme.surfaceContainerHigh.let { if (photoMenu) androidx.compose.ui.graphics.lerp(it, MaterialTheme.colorScheme.onSurface, 0.2f) else it }.copy(alpha = 0.85f),
+                            MaterialTheme.motionScheme.fastEffectsSpec(), label = "discFill",
+                        )
                         Surface(
-                            shape = CircleShape, color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.85f),
+                            shape = RoundedCornerShape(discCorner.coerceAtLeast(0.dp)), color = discFill,
                             contentColor = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp).size(48.dp),
                         ) {
