@@ -172,25 +172,6 @@ val barColor: Color
         return if (c.surface.luminance() < 0.5f) c.surfaceContainerLowest else c.surfaceDim
     }
 
-private val PanelShape = androidx.compose.foundation.shape.RoundedCornerShape(com.flauschcode.broccoli.ui.theme.Corner.xl)
-
-/** The page itself: a rounded panel between the two flat bars, with the bar colour showing around its corners. */
-@Composable
-fun PagePanel(padding: androidx.compose.foundation.layout.PaddingValues, modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
-    Box(
-        modifier.fillMaxSize().padding(padding).padding(horizontal = 4.dp).padding(bottom = 4.dp)
-            .clip(PanelShape).background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, PanelShape),
-        content = content,
-    )
-}
-
-/** A thin flat strip under the page, for pages without a bottom bar, so the panel's bottom corners have a backdrop. */
-@Composable
-fun BottomEdge() {
-    Spacer(Modifier.fillMaxWidth().background(barColor).navigationBarsPadding().height(8.dp))
-}
-
 /** One button of the bar's group: a filled tile, as in the mock-up. [shape] says whether it is an end or a middle one. */
 typealias BarAction = @Composable (shape: androidx.compose.ui.graphics.Shape, width: androidx.compose.ui.unit.Dp) -> Unit
 
@@ -248,7 +229,6 @@ fun PageBar(
 
 @Composable
 fun BarBack(onClick: () -> Unit) {
-    // PCRM's back button.
     BarChip(onClick) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
 }
 
@@ -282,7 +262,7 @@ fun TopLevelBar(
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     val settings: BarAction = { shape, width ->
-        BarTile(onSettings, shape, width, Modifier.returnOrigin(Origins.SETTINGS)) {
+        BarTile(onSettings, shape, width) {
             Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.settings))
         }
     }

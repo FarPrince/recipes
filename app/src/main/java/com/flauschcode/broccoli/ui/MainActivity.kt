@@ -32,7 +32,6 @@ import androidx.navigation.NavGraphBuilder
 import com.flauschcode.broccoli.ui.components.LocalNavAnimatedScope
 import com.flauschcode.broccoli.ui.components.LocalSharedTransition
 import com.flauschcode.broccoli.ui.components.LocalReturns
-import com.flauschcode.broccoli.ui.components.Origins
 import com.flauschcode.broccoli.ui.components.RETURN_MILLIS
 import com.flauschcode.broccoli.ui.components.ReturningPage
 import com.flauschcode.broccoli.ui.components.Returns
@@ -257,15 +256,11 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
 
 /** A destination that hands its transition scope down, for the shared recipe photo. */
 private inline fun <reified T : Any> NavGraphBuilder.page(
-    noinline origin: (T) -> Any? = { null },
     noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit) =
     composable<T> { entry ->
-        // On its way out a page rounds its corners; going back, it shrinks into the card or button it came from.
-        val key = remember(entry) { origin(entry.toRoute<T>()) }
-        ReturningPage(entry.id, key, this@composable) {
+        ReturningPage(entry.id, this@composable) {
             CompositionLocalProvider(LocalNavAnimatedScope provides this@composable) {
-                // Each page is opaque, so while one shrinks away going back, the page under it does not show through.
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { content(entry) }
+                content(entry)
             }
         }
     }

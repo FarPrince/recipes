@@ -1,7 +1,5 @@
 package com.flauschcode.broccoli.ui.recipes
 
-import com.flauschcode.broccoli.ui.components.Origins
-import com.flauschcode.broccoli.ui.components.returnOrigin
 import android.content.ClipboardManager
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -164,7 +162,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                     },
                     { shape, width -> BarTile({ importing = true }, shape, width) { Icon(Icons.Filled.Link, contentDescription = stringResource(R.string.import_from_web)) } },
                     { shape, width ->
-                        BarTile(create, shape, width, Modifier.returnOrigin(Origins.NEW_RECIPE)) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_recipe)) }
+                        BarTile(create, shape, width) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_recipe)) }
                     },
                 ),
             ) {
@@ -383,7 +381,6 @@ fun RecipeCard(recipe: Recipe, images: RecipeImageService, onClick: () -> Unit, 
     Card(
         shape = CardShape,
         modifier = modifier
-            .returnOrigin(Origins.recipe(recipe.recipeId))
             .graphicsLayer { scaleX = squash; scaleY = squash }
             .clip(CardShape)
             .combinedClickable(interactionSource = interaction, indication = ripple(), onClick = onClick, onLongClick = onLongClick),

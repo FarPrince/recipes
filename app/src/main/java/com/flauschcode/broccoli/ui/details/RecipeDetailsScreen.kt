@@ -1,7 +1,5 @@
 package com.flauschcode.broccoli.ui.details
 
-import com.flauschcode.broccoli.ui.components.Origins
-import com.flauschcode.broccoli.ui.components.returnOrigin
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -16,7 +14,6 @@ import com.flauschcode.broccoli.ui.components.BarBack
 import com.flauschcode.broccoli.ui.components.PageFrame
 import com.flauschcode.broccoli.ui.components.BarTitleStyle
 import com.flauschcode.broccoli.ui.components.barColor
-import com.flauschcode.broccoli.ui.components.TitlePill
 import com.flauschcode.broccoli.ui.components.TitleBarColors
 import androidx.compose.ui.layout.layout
 import androidx.compose.foundation.text.BasicText
@@ -24,7 +21,6 @@ import androidx.compose.ui.unit.Dp
 import com.flauschcode.broccoli.ui.components.handOver
 import com.flauschcode.broccoli.ui.components.settle
 import androidx.compose.ui.unit.Constraints
-import com.flauschcode.broccoli.ui.components.statusBarScrim
 import android.content.Intent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.runtime.mutableIntStateOf
@@ -171,13 +167,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextDecoration
-
-/** A fixed width read at layout time, so an animated width does not recompose its caller. */
-private fun Modifier.animatedWidth(width: () -> Dp) = layout { m, c ->
-    val w = width().roundToPx().coerceAtLeast(0)
-    val placeable = m.measure(c.copy(minWidth = w, maxWidth = w))
-    layout(w, placeable.height) { placeable.place(0, 0) }
-}
 
 private val stepShapes = listOf(
     MaterialShapes.Cookie4Sided, MaterialShapes.Sunny, MaterialShapes.Cookie6Sided, MaterialShapes.Clover4Leaf,
@@ -341,7 +330,7 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
                 Spacer(Modifier.weight(1f))
                 Surface(
                     onClick = cook, shape = MaterialTheme.shapes.large, color = TitleBarColors.back, contentColor = TitleBarColors.onBack,
-                    modifier = Modifier.returnOrigin(Origins.cook(r.recipeId)).height(48.dp),
+                    modifier = Modifier.height(48.dp),
                 ) {
                     Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Filled.PlayArrow, contentDescription = null)

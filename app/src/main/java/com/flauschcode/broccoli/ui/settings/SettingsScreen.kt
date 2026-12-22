@@ -1,7 +1,5 @@
 package com.flauschcode.broccoli.ui.settings
 
-import com.flauschcode.broccoli.ui.components.Origins
-import com.flauschcode.broccoli.ui.components.returnOrigin
 import com.flauschcode.broccoli.ui.components.SegSwitch
 import android.content.Intent
 import android.net.Uri
@@ -120,7 +118,7 @@ fun SettingsScreen(back: () -> Unit, backup: () -> Unit) {
 
 
         item { SectionTitle(stringResource(R.string.data)) }
-        item { SegItem(0, 1, stringResource(R.string.backup_and_restore), supporting = stringResource(R.string.backup_settings_summary), leading = { Icon(Icons.Outlined.Backup, null) }, onClick = backup, modifier = Modifier.returnOrigin(Origins.BACKUP)) }
+        item { SegItem(0, 1, stringResource(R.string.backup_and_restore), supporting = stringResource(R.string.backup_settings_summary), leading = { Icon(Icons.Outlined.Backup, null) }, onClick = backup) }
 
     }
 }
