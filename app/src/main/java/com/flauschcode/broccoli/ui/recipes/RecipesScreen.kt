@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.graphicsLayer
 import com.flauschcode.broccoli.ui.components.ConfirmButton
@@ -144,6 +145,10 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
     // The title and button pills fill in with colour once cards are scrolling underneath them.
     // When a filter, the search or the order changes, the cards deal in again, one after another.
     val dealtAt = remember(recipes) { vm.dealFor(Triple(filter, sort, recipes != null)) }
+    // Cards that were already on screen glide to their new place; only the ones that appear deal in.
+    val onScreen = remember { object { var ids = emptySet<Long>() } }
+    val known = remember(dealtAt) { onScreen.ids }
+    SideEffect { onScreen.ids = recipes?.map { it.recipeId }?.toSet().orEmpty() }
     val topFill by animateFloatAsState(if (grid.canScrollBackward) 1f else 0f, MaterialTheme.motionScheme.defaultEffectsSpec(), label = "top")
 
     Scaffold(
@@ -222,7 +227,11 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                     )
                 }
                 else -> itemsIndexed(list, key = { _, r -> r.recipeId }) { index, recipe ->
-                    Box(Modifier.dealIn(dealtAt, index)) {
+                    Box(
+                        Modifier
+                            .animateItem(fadeInSpec = null, placementSpec = MaterialTheme.motionScheme.defaultSpatialSpec())
+                            .dealIn(dealtAt, index, recipe.recipeId in known),
+                    ) {
                         RecipeCard(
                             recipe, vm.images, onClick = { open(recipe.recipeId) },
                             onLongClick = { haptics.performHapticFeedback(HapticFeedbackType.LongPress); cardMenu = recipe.recipeId },
@@ -341,8 +350,8 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
  * scroll into view later, long after the deal, just appear.
  */
 @Composable
-private fun Modifier.dealIn(dealtAt: Long, index: Int): Modifier {
-    val fresh = remember(dealtAt) { android.os.SystemClock.uptimeMillis() - dealtAt < 400 }
+private fun Modifier.dealIn(dealtAt: Long, index: Int, known: Boolean = false): Modifier {
+    val fresh = remember(dealtAt) { !known && android.os.SystemClock.uptimeMillis() - dealtAt < 400 }
     val p = remember(dealtAt) { androidx.compose.animation.core.Animatable(if (fresh) 0f else 1f) }
     androidx.compose.runtime.LaunchedEffect(dealtAt) {
         if (fresh) {
