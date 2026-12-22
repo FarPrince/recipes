@@ -68,7 +68,7 @@ The key the published releases are signed with is in `signing/debug.keystore` (t
 
 **Motion**
 - Opening a recipe flies its photo (or title) from the card into the page.
-- When you filter or sort, cards already on screen glide to their new place and only new ones deal in.
+- Buttons that open a menu square up and lighten while it is out. When you filter or sort, cards already on screen glide to their new place and only new ones deal in.
 - Going back, by the back button or following a predictive back swipe, the page shrinks into the card or button it was opened from: recipes into their card, Settings into its button, Backup into its row, Cooking into the Cook button.
 
 

@@ -262,7 +262,13 @@ fun RecipeDetailsScreen(id: Long, back: () -> Unit, edit: () -> Unit, duplicate:
             ) {
             val moreButton: @Composable () -> Unit = {
                 Box {
-                    IconButton(shapes = IconButtonShapes(CircleShape, CircleShape), onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more)) }
+                    IconToggleButton(
+                        checked = menu, onCheckedChange = { menu = it }, shapes = IconButtonDefaults.toggleableShapes(),
+                        colors = IconButtonDefaults.iconToggleButtonColors(
+                            checkedContainerColor = androidx.compose.ui.graphics.lerp(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface, 0.12f),
+                            checkedContentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                    ) { Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more)) }
                     KitMenu(expanded = menu, onDismiss = { menu = false }) {
                         KitMenuItem(stringResource(R.string.share_action), icon = Icons.Filled.Share, onClick = {
                             menu = false

@@ -33,7 +33,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.toShape
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -172,15 +174,51 @@ val barColor: Color
 /** One button of the bar's group: a filled tile, as in the mock-up. [shape] says whether it is an end or a middle one. */
 typealias BarAction = @Composable (shape: androidx.compose.ui.graphics.Shape, width: androidx.compose.ui.unit.Dp) -> Unit
 
-/** A filled tile for a bar button. */
+/** [base] with all four corners moved toward the same moderate radius as [morph] goes from 0 to 1. */
+private class SquareUp(val base: androidx.compose.foundation.shape.CornerBasedShape, val morph: () -> Float) : androidx.compose.ui.graphics.Shape {
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection, density: androidx.compose.ui.unit.Density,
+    ): androidx.compose.ui.graphics.Outline {
+        val open = with(density) { 12.dp.toPx() }
+        val limit = size.minDimension / 2
+        val k = morph()
+        fun r(c: androidx.compose.foundation.shape.CornerSize) = androidx.compose.ui.util.lerp(c.toPx(size, density), open, k).coerceIn(0f, limit)
+        return androidx.compose.ui.graphics.Outline.Rounded(
+            androidx.compose.ui.geometry.RoundRect(
+                0f, 0f, size.width, size.height,
+                topLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(r(base.topStart)),
+                topRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(r(base.topEnd)),
+                bottomRightCornerRadius = androidx.compose.ui.geometry.CornerRadius(r(base.bottomEnd)),
+                bottomLeftCornerRadius = androidx.compose.ui.geometry.CornerRadius(r(base.bottomStart)),
+            ),
+        )
+    }
+}
+
+/**
+ * A filled tile for a bar button. While it is pressed, and while [active] (the menu it opens is out), all four of its
+ * corners spring to the same radius, and when active its fill turns lighter; both spring back after.
+ */
 @Composable
 fun BarTile(
     onClick: () -> Unit, shape: androidx.compose.ui.graphics.Shape, width: androidx.compose.ui.unit.Dp,
-    modifier: Modifier = Modifier, content: @Composable () -> Unit,
+    modifier: Modifier = Modifier, active: Boolean = false, content: @Composable () -> Unit,
 ) {
+    val c = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val morph = androidx.compose.animation.core.animateFloatAsState(if (pressed || active) 1f else 0f, motion.fastSpatialSpec(), label = "tileMorph")
+    val fill by androidx.compose.animation.animateColorAsState(
+        if (active) androidx.compose.ui.graphics.lerp(c.surfaceContainerHigh, c.onSurface, 0.2f) else c.surfaceContainerHigh,
+        motion.fastEffectsSpec(), label = "tileFill",
+    )
+    val morphed = remember(shape) {
+        if (shape is androidx.compose.foundation.shape.CornerBasedShape) SquareUp(shape) { morph.value } else shape
+    }
     Surface(
-        onClick = onClick, shape = shape, color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        contentColor = MaterialTheme.colorScheme.onSurface, modifier = modifier.size(width = width, height = 44.dp),
+        onClick = onClick, interactionSource = interaction, shape = morphed, color = fill,
+        contentColor = c.onSurface, modifier = modifier.size(width = width, height = 44.dp),
     ) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() } }
 }
 

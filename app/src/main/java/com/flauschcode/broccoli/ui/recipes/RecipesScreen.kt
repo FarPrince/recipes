@@ -142,7 +142,7 @@ fun RecipesScreen(vm: RecipesViewModel, open: (Long) -> Unit, edit: (Long) -> Un
                 actions = listOf(
                     { shape, width ->
                         Box {
-                            BarTile({ sortMenu = true }, shape, width) { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort)) }
+                            BarTile({ sortMenu = true }, shape, width, active = sortMenu) { Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = stringResource(R.string.sort)) }
                             KitMenu(expanded = sortMenu, onDismiss = { sortMenu = false }) {
                                 listOf(RecipeSort.TITLE to R.string.sort_title, RecipeSort.NEWEST to R.string.sort_newest, RecipeSort.COOKED to R.string.sort_cooked).forEach { (order, label) ->
                                     KitMenuItem(stringResource(label), selected = sort == order, onClick = { sortMenu = false; vm.setSort(order) })
@@ -268,7 +268,7 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
         Box(Modifier.weight(1f)) {
             val max = filter.maxMinutes
             FilterChip(
-                selected = max != null, onClick = { timeMenu = true }, modifier = Modifier.fillMaxWidth(),
+                selected = max != null || timeMenu, onClick = { timeMenu = true }, modifier = Modifier.fillMaxWidth(),
                 label = {
                     Centered {
                         Icon(Icons.Outlined.Schedule, contentDescription = stringResource(R.string.time_filter), modifier = Modifier.size(FilterChipDefaults.IconSize))
@@ -308,7 +308,7 @@ private fun FilterRow(vm: RecipesViewModel, filter: RecipeFilter, categories: Li
         Box(Modifier.weight(1f)) {
             // Just the arrow until a category is chosen; then its name too.
             FilterChip(
-                selected = chosen != null, onClick = { menu = true }, modifier = Modifier.fillMaxWidth(),
+                selected = chosen != null || menu, onClick = { menu = true }, modifier = Modifier.fillMaxWidth(),
                 label = {
                     Centered {
                         if (chosenName != null) Text(chosenName, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).padding(end = 4.dp))
