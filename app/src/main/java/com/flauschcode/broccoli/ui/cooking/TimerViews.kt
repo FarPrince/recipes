@@ -117,7 +117,7 @@ fun TimersPanel(modifier: Modifier = Modifier) {
         LaunchedEffect(Unit) { while (true) { now = SystemClock.elapsedRealtime(); delay(200) } }
         // Every timer stays on screen: one gets the full card, more share the width in a grid of compact cards
         // (two across on a phone, more on wider screens) and wrap onto new rows.
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, bottom = 16.dp)) {
             val gap = 8.dp
             val columns = if (timers.size == 1) 1 else (maxWidth / 180.dp).toInt().coerceIn(2, 4).coerceAtMost(timers.size)
             val cardWidth = (maxWidth - gap * (columns - 1)) / columns

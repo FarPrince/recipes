@@ -186,8 +186,11 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
     // itself grows or shrinks to the new size. Nothing moves or scales, so nothing seems to come out of the page.
     val fade = motion0.fastEffectsSpec<Float>()
     val barSpec: AnimatedContentTransitionScope<PageChrome?>.() -> ContentTransform = {
-        fadeIn(fade) togetherWith fadeOut(fade) using SizeTransform(clip = true) { _, _ -> motion0.defaultSpatialSpec() }
+        fadeIn(fade) togetherWith fadeOut(fade) using SizeTransform(clip = true) { _, _ -> tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing) }
     }
+    // The bars are drawn here, outside any Scaffold, so they need the text and icon colour set for them: without it
+    // the default is black, which disappears on the dark bar.
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
     Box(Modifier.fillMaxSize().background(barColor).onGloballyPositioned { rootCoords.value = it }) {
         Column(Modifier.fillMaxSize().then(if (framed) Modifier.navigationBarsPadding().imePadding() else Modifier)) {
             AnimatedContent(shown, transitionSpec = barSpec, label = "top bar", modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.TopStart) { c ->
@@ -280,6 +283,7 @@ private fun App(pendingRoute: EditorRoute?, onRouteConsumed: () -> Unit) {
         PopupLayer(popups)
     }
     }
+    }
 }
 
 /** A destination that hands its transition scope down, for the shared recipe photo. */
@@ -290,7 +294,10 @@ private inline fun <reified T : Any> NavGraphBuilder.page(
         // On its way out a page rounds its corners; going back, it shrinks into the card or button it came from.
         val key = remember(entry) { origin(entry.toRoute<T>()) }
         ReturningPage(entry.id, key, this@composable) {
-            CompositionLocalProvider(LocalNavAnimatedScope provides this@composable, LocalEntryId provides entry.id) { content(entry) }
+            CompositionLocalProvider(LocalNavAnimatedScope provides this@composable, LocalEntryId provides entry.id) {
+                // Each page is opaque, so while one shrinks away going back, the page under it does not show through.
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { content(entry) }
+            }
         }
     }
 
