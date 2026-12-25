@@ -265,5 +265,9 @@ class BackupV2Test {
         assertEquals("PT45M", BackupSerializer.isoDuration("0:45"))
         assertEquals("PT2H", BackupSerializer.isoDuration("2:00"))
         assertNull(BackupSerializer.isoDuration("overnight"))
+        assertNull(BackupSerializer.isoDuration("1h 15"))
+        assertNull(BackupSerializer.isoDuration("30-40 min"))
+        assertNull(BackupSerializer.isoDuration("overnight + 30 min"))
+        assertEquals("PT52H45M", BackupSerializer.isoDuration("2d 4h 45m"))
     }
 }

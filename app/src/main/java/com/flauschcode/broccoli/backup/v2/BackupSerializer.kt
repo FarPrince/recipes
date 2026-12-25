@@ -94,9 +94,9 @@ object BackupSerializer {
         flush()
     }
 
-    /** "1h 15m" (what the app writes) -> "PT1H15M"; anything else is left out of the standard field. */
+    /** "1:15" (what the app writes) or "1h 15m" -> "PT1H15M"; anything that is not exactly one time is left out of the standard field. */
     fun isoDuration(text: String): String? =
-        RecipeTimes.minutes(text)?.takeIf { it > 0 }?.let { Duration.ofMinutes(it.toLong()).toString() }
+        RecipeTimes.exactMinutes(text)?.takeIf { it > 0 }?.let { Duration.ofMinutes(it.toLong()).toString() }
 
     /** Parses a recipe file. Files without the "broccoli" object are read as ordinary schema.org recipes. */
     fun fromJsonLd(text: String, filePath: String? = null): BackupItem? {
