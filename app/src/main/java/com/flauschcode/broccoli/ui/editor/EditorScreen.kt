@@ -251,7 +251,7 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
     )
 }
 
-/** Typed digits become h:mm (135 -> 1:35). Free text that came with an imported recipe ("1h 15m") is left alone. */
+/** Typed digits become h:mm (135 -> 1:35). Free text ("1h 15m", "overnight") is left alone. */
 private fun clockInput(input: String): String {
     if (input.any { !it.isDigit() && it != ':' }) return input
     val d = input.filter { it.isDigit() }.take(4)

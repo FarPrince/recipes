@@ -94,8 +94,10 @@ object BackupSerializer {
 
     /** "1h 15m" (what the app writes) -> "PT1H15M"; anything else is left out of the standard field. */
     fun isoDuration(text: String): String? {
-        val m = Regex("""^\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?:in)?)?\s*$""").matchEntire(text) ?: return null
-        val h = m.groupValues[1]; val min = m.groupValues[2]
+        val m = Regex("""^\s*(?:(\d+):(\d{2})|(?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?:in)?)?)\s*$""").matchEntire(text) ?: return null
+        val (clockHours, clockMinutes, hours, minutes) = m.destructured
+        val h = clockHours.toIntOrNull()?.takeIf { it > 0 }?.toString() ?: hours
+        val min = clockMinutes.toIntOrNull()?.takeIf { it > 0 }?.toString() ?: minutes
         if (h.isEmpty() && min.isEmpty()) return null
         return "PT" + (if (h.isNotEmpty()) "${h}H" else "") + (if (min.isNotEmpty()) "${min}M" else "")
     }

@@ -13,6 +13,7 @@ class RecipeTimesTest {
         assertEquals(75, RecipeTimes.minutes("1h 15m"))
         assertEquals(155, RecipeTimes.minutes("2:35"))
         assertEquals(35, RecipeTimes.minutes("35"))
+        assertEquals(7200, RecipeTimes.minutes("120:00"))
         assertEquals(45, RecipeTimes.minutes("Prep 15 min, cook 30 minutes"))
     }
 
