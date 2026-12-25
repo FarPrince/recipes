@@ -78,6 +78,7 @@ The key the published releases are signed with is in `signing/debug.keystore` (t
 
 **Importing**
 - Share a recipe link from the browser to Recipes, or paste it under "Import from the web".
+- Imported times are filled in as `h:mm`, the same as the editor.
 - JSON-LD (including `HowToSection`), WP Recipe Maker, Tasty, Mediavine, Zip and Dotdash cards, microdata, and a heading-based fallback for plain blog posts.
 - Keeps notes, full nutrition and ingredient groups.
 - Opening a shared recipe file (`.broccoli.zip` or `.broccoli`) imports it into the editor.

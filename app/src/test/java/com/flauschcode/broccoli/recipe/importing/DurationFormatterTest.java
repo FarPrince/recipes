@@ -17,6 +17,13 @@ public class DurationFormatterTest {
         Duration duration = Duration.ofDays(2).plusHours(4).plusMinutes(45);
 
         String formatted = DurationFormatter.format(duration);
-        assertThat(formatted, is("2d 4h 45m"));
+        assertThat(formatted, is("52:45"));
+    }
+
+    @Test
+    public void format_pads_minutes_like_the_editor() {
+        assertThat(DurationFormatter.format(Duration.ofMinutes(5)), is("0:05"));
+        assertThat(DurationFormatter.format(Duration.ofMinutes(75)), is("1:15"));
+        assertThat(DurationFormatter.format(Duration.ofSeconds(30)), is(""));
     }
 }

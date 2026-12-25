@@ -1,6 +1,7 @@
 package com.flauschcode.broccoli.backup.v2
 
 import com.flauschcode.broccoli.recipe.Recipe
+import com.flauschcode.broccoli.recipe.cooking.RecipeTimes
 import com.flauschcode.broccoli.recipe.importing.scraper.JsonLd
 import com.flauschcode.broccoli.recipe.importing.scraper.JsonLdRecipeParser
 import com.flauschcode.broccoli.recipe.sections.RecipeLine
@@ -17,6 +18,7 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import java.time.Duration
 import java.time.Instant
 
 /** A recipe read from a backup. [hasIdentity] is false for recipes without a Broccoli uuid (legacy or foreign files). */
@@ -92,13 +94,9 @@ object BackupSerializer {
         flush()
     }
 
-    /** "1h 15m" (what the app writes) -> "PT1H15M"; anything else is left out of the standard field. */
-    fun isoDuration(text: String): String? {
-        val m = Regex("""^\s*(?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?:in)?)?\s*$""").matchEntire(text) ?: return null
-        val h = m.groupValues[1]; val min = m.groupValues[2]
-        if (h.isEmpty() && min.isEmpty()) return null
-        return "PT" + (if (h.isNotEmpty()) "${h}H" else "") + (if (min.isNotEmpty()) "${min}M" else "")
-    }
+    /** "1:15" (what the app writes) or "1h 15m" -> "PT1H15M"; anything that is not exactly one time is left out of the standard field. */
+    fun isoDuration(text: String): String? =
+        RecipeTimes.exactMinutes(text)?.takeIf { it > 0 }?.let { Duration.ofMinutes(it.toLong()).toString() }
 
     /** Parses a recipe file. Files without the "broccoli" object are read as ordinary schema.org recipes. */
     fun fromJsonLd(text: String, filePath: String? = null): BackupItem? {

@@ -27,7 +27,7 @@ class RecipeScraperTest {
         assertEquals("Vegane Chocolate Chip Cookies", r.title)
         assertEquals(Ex.URL_CHEFKOCH, r.source)
         assertEquals("1 Portion(en)", r.servings)
-        assertEquals("45m", r.preparationTime)
+        assertEquals("0:45", r.preparationTime)
         assertEquals("20 g Chiasamen\n50 ml Wasser\n190 g Butterersatz oder Margarine, vegan\n200 g Zucker, braun, alternativ Rohrzucker\n2 TL Zuckerrübensirup, alternativ Melasse, Ahornsirup oder Agavendicksaft\n2 Pck. Vanillezucker\n300 g Weizenmehl oder Dinkelmehl, oder gemischt\n4 g Natron\nn. B. Salz\n200 g Blockschokolade, zartbitter oder Schokotröpfchen", r.ingredientsText)
         assertEquals("Serving: 1\nCalories: 4594 kcal\nFat: 225,86g\nCarbohydrates: 540,65g\nProtein: 77,59g", r.nutritionalValues)
         assertEquals("https://img.chefkoch-cdn.de/rezepte/3212051478029180/bilder/1325560/crop-960x540/vegane-chocolate-chip-cookies.jpg", r.imageUrl)
@@ -39,7 +39,7 @@ class RecipeScraperTest {
         val r = fromJson(Ex.RECIPE_YOAST, Ex.URL_YOAST)
         assertEquals("Vegane Fenchel-Pasta", r.title)
         assertEquals("2", r.servings)
-        assertEquals("10m", r.preparationTime)
+        assertEquals("0:10", r.preparationTime)
         assertEquals("Pasta mit geröstetem Fenchel und Zitrone – ein herrlich leichtes Pastagericht, in nur 10 Minuten fertig zubereitet.", r.description)
         assertEquals(5, r.directions.size)
         assertEquals("", r.nutritionalValues)
@@ -51,7 +51,7 @@ class RecipeScraperTest {
         val r = fromJson(Ex.RECIPE_YOAST_WITH_SECTIONS, Ex.URL_YOAST_WITH_SECTIONS)
         assertEquals("▶ Super saftiger veganer Zitronenkuchen ▶ Einfaches, sehr leckeres Rezept ▶ Kommt immer gut an▶ Für 30 cm Kastenbackform.", r.description)
         assertEquals("1", r.servings)
-        assertEquals("1h 15m", r.preparationTime)
+        assertEquals("1:15", r.preparationTime)
         assertEquals(
             listOf(
                 "# Vorbereiten", "Kastenbackform mit Backpapier auslegen oder einfetten.", "2 Zitronen abreiben und auspressen.",
@@ -69,7 +69,7 @@ class RecipeScraperTest {
         val a = fromJson(Ex.RECIPE_ARRIFIED_TYPE, Ex.URL_ARRIFIED_TYPE)
         assertEquals("Delicious Egg Salad for Sandwiches", a.title)
         assertEquals("4", a.servings)
-        assertEquals("35m", a.preparationTime)
+        assertEquals("0:35", a.preparationTime)
         assertEquals("Calories: 344 kcal\nFat: 32 g\nSaturated fat: 6 g\nUnsaturated fat: 0 g\nCarbohydrates: 2 g\nSugar: 1 g\nFiber: 0 g\nProtein: 13 g\nCholesterol: 383 mg\nSodium: 351 mg", a.nutritionalValues)
 
         val b = fromJson(Ex.RECIPE_ARRIFIED_IMAGES, Ex.URL_ARRIFIED_IMAGES)
@@ -108,7 +108,7 @@ class RecipeScraperTest {
             r.directions,
         )
         assertEquals("Soft & fluffy.", r.description)
-        assertEquals("55m", r.preparationTime)
+        assertEquals("0:55", r.preparationTime)
         assertEquals("https://example.com/wp-content/uploads/rolls.jpg", r.imageUrl)
         assertEquals("12", r.servings)
     }
@@ -148,7 +148,7 @@ class RecipeScraperTest {
         assertEquals("Pancakes", r.title)
         assertEquals(listOf("200 g flour", "2 eggs", "300 ml milk"), r.ingredients)
         assertEquals(listOf("Whisk everything.", "Fry in a hot pan."), r.directions)
-        assertEquals("20m", r.preparationTime)
+        assertEquals("0:20", r.preparationTime)
         assertEquals("4", r.servings)
         assertEquals("https://example.com/img/pancakes.jpg", r.imageUrl)
     }

@@ -23,7 +23,7 @@ internal class MicrodataParser {
             description = props(root, "description").firstOrNull()?.let(::value).orEmpty(),
             servings = props(root, "recipeYield").map(::value).firstOrNull { y -> y.any(Char::isDigit) }.orEmpty(),
             preparationTime = (props(root, "totalTime") + props(root, "cookTime")).firstNotNullOfOrNull { el ->
-                try { Duration.parse(attrOrText(el)) } catch (e: Exception) { null }
+                try { Duration.parse(attrOrText(el)).takeIf { !it.isZero && !it.isNegative } } catch (e: Exception) { null }
             }?.let { DurationFormatter.format(it) }.orEmpty(),
             ingredients = ingredients,
             directions = directions,

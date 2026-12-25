@@ -13,6 +13,8 @@ class RecipeTimesTest {
         assertEquals(75, RecipeTimes.minutes("1h 15m"))
         assertEquals(155, RecipeTimes.minutes("2:35"))
         assertEquals(35, RecipeTimes.minutes("35"))
+        assertEquals(7200, RecipeTimes.minutes("120:00"))
+        assertEquals(3165, RecipeTimes.minutes("2d 4h 45m"))
         assertEquals(45, RecipeTimes.minutes("Prep 15 min, cook 30 minutes"))
     }
 
@@ -21,5 +23,7 @@ class RecipeTimesTest {
         assertNull(RecipeTimes.minutes(""))
         assertNull(RecipeTimes.minutes(null))
         assertNull(RecipeTimes.minutes("overnight"))
+        assertNull(RecipeTimes.minutes("9999999999:00"))
+        assertNull(RecipeTimes.minutes("9999999999"))
     }
 }

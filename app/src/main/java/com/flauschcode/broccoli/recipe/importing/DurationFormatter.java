@@ -1,28 +1,18 @@
 package com.flauschcode.broccoli.recipe.importing;
 
 import java.time.Duration;
+import java.util.Locale;
 
-// java.time and Android don't yet have a way to get nice word based durations :(
+// The same h:mm the editor's time field produces, so imported times read and edit like typed ones.
 public class DurationFormatter {
 
     private DurationFormatter() {}
 
     public static String format(Duration duration) {
-        long days = duration.toDays();
-        long hours = duration.minusDays(days).toHours();
-        long minutes = duration.minusDays(days).minusHours(hours).toMinutes();
-
-        StringBuilder stringBuilder = new StringBuilder();
-        if (days > 0) {
-            stringBuilder.append(days).append("d ");
+        long minutes = duration.toMinutes();
+        if (minutes <= 0) {
+            return "";
         }
-        if (hours > 0) {
-            stringBuilder.append(hours).append("h ");
-        }
-        if (minutes > 0) {
-            stringBuilder.append(minutes).append("m");
-        }
-
-        return stringBuilder.toString().trim();
+        return String.format(Locale.ROOT, "%d:%02d", minutes / 60, minutes % 60);
     }
 }
