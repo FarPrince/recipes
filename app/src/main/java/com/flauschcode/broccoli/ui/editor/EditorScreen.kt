@@ -254,7 +254,7 @@ fun EditorScreen(route: EditorRoute, close: () -> Unit, saved: (Long) -> Unit) {
 /** Typed digits become h:mm (135 -> 1:35). Free text ("1h 15m", "overnight") is left alone. */
 private fun clockInput(input: String): String {
     if (input.any { !it.isDigit() && it != ':' }) return input
-    val d = input.filter { it.isDigit() }.take(4)
+    val d = input.filter { it.isDigit() }.take(5) // Imports can run to 100+ hours (120:00).
     return if (d.length <= 2) d else d.dropLast(2) + ":" + d.takeLast(2)
 }
 
